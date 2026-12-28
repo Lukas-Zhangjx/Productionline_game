@@ -4,10 +4,13 @@ import { CONFIG } from '../config.js';
 import { slowRate, opsFor } from '../rules/spirit.js';
 
 export class Station {
-  constructor(scene, { onResult, onIdleTick }) {
+  constructor(scene, { onResult, onIdleTick, onGesture }) {
     this.scene = scene;
     this.onResult = onResult;
     this.onIdleTick = onIdleTick;
+    // 工位告诉画面「现在是什么手势」，由 ui/Hands.js 演出来。
+    // 工位自己不碰手，手也不懂工位规则，两边只通过这一个口子说话。
+    this.onGesture = onGesture || (() => {});
     this.layer = scene.add.container(0, 0);
     this.items = [];
     this.started = false;      // start() 之前 update() 不能动：Overtime 要等 700 毫秒才开工

@@ -57,6 +57,7 @@ export class Dust extends Station {
     const it = this.hit(p.x, p.y);
     if (!it) return;
     it.dead = true;
+    this.onGesture('poke', { x: it.x, y: it.y });
     this.report(true, it.x, it.y);        // 擦灰做不错
     this.scene.tweens.add({
       targets: it, alpha: 0, scale: 1.4, duration: 200,

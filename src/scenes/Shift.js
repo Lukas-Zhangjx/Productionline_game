@@ -341,7 +341,8 @@ export class Shift extends Scene {
 
     this.station = new Maker(this, {
       onResult: (r) => this.onResult(r),
-      onIdleTick: () => this.onIdle()
+      onIdleTick: () => this.onIdle(),
+      onGesture: (type, d) => this.gesture(type, d)
     });
     this.station.onFinish = () => this.afterStation();
     this.station.start({
@@ -357,6 +358,7 @@ export class Shift extends Scene {
   afterStation() {
     this.station.stop();
     this.station = null;
+    this.hands?.restAll();
     this.run.stage = (this.run.stage || 0) + 1;     // 过了一关，下一关更难
     this.hint.setText('换下一个工位');
     this.time.delayedCall(CONFIG.switchSec * 1000, () => this.nextStation());
@@ -399,7 +401,6 @@ export class Shift extends Scene {
       if (this.previewCompany() < 0) return this.toEnding('bankrupt');
     }
     this.juice(ok, x, y);
-    this.hands?.act(x);
     if (this.station) this.bar.setLeft(this.station.total - this.station.spawned);
   }
 
@@ -434,6 +435,18 @@ export class Shift extends Scene {
     this.bar.setMoney({ ...this.run, me: this.previewMe(), company: this.previewCompany() });
   }
 
+  /** 工位说现在是什么手势，手照着演。工位不碰手，手也不懂工位规则。 */
+  gesture(type, d) {
+    const h = this.hands;
+    if (!h) return;
+    if (type === 'poke') h.poke(d.x, d.y);
+    else if (type === 'grip') h.grip(d.x, d.y);
+    else if (type === 'twist') h.twist(d.p);
+    else if (type === 'release') h.release(d.ok);
+    else if (type === 'drag') h.drag(d.x, d.y);
+    else if (type === 'drop') h.drop();
+  }
+
   /** 做对弹跳加碎屑，做错画面轻抖。丧气时和系统开了减少动态效果时都不给。 */
   juice(ok, x, y) {
     if (!sp.hasJuice(this.run.spirit)) return;
@@ -462,6 +475,7 @@ export class Shift extends Scene {
     const belt = 150 * (this.station?.daySpeed ?? 1);
     // 拣次品自己要用三排，别让闲置零件挤进来
     this.room.update(dt, belt, this.station?.key === 'pick' ? [] : [0, 2]);
+    this.hands?.idle(dt);
     this.updateForeman(dt);
     this.updateMates(dt);
     this.updateExec(dt);

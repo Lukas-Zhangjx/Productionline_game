@@ -54,7 +54,8 @@ export class Pick extends Station {
   onTap(p) {
     if (this.finished) return;
     const it = this.hit(p.x, p.y);
-    if (!it) return;
+    if (!it) { this.onGesture('poke', { x: p.x, y: p.y }); return; }   // 点空了手也要动
+    this.onGesture('poke', { x: it.x, y: it.y });
     it.dead = true;
     this.report(it.bad, it.x, it.y);
     this.pop(it, it.bad);

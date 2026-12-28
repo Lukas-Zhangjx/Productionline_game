@@ -76,6 +76,7 @@ export class Label extends Station {
     this.drag.moved = Math.max(this.drag.moved, Math.hypot(p.x - this.drag.from.x, p.y - this.drag.from.y));
     t.x = p.x;
     t.y = p.y;
+    this.onGesture('drag', { x: p.x, y: p.y });
   }
 
   /** 松手时：几乎没动过就是点一下（转正），否则按落点判。 */
@@ -83,6 +84,7 @@ export class Label extends Station {
     if (!this.drag || !this.cur) return;
     const moved = this.drag.moved;
     this.drag = null;
+    this.onGesture('drop', {});
     const it = this.cur;
     if (moved < TAP_SLOP) {
       it.flipped = !it.flipped;

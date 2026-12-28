@@ -64,6 +64,7 @@ export class Screw extends Station {
   onDown() {
     if (this.finished || !this.cur) return;
     this.holding = true;
+    this.onGesture('grip', { x: this.cur.x, y: this.cur.y });
   }
 
   onUp() {
@@ -74,6 +75,7 @@ export class Screw extends Station {
   }
 
   settle(ok, auto = false) {
+    this.onGesture('release', { ok });
     const it = this.cur;
     this.cur = null;
     this.holding = false;
@@ -105,7 +107,7 @@ export class Screw extends Station {
       if (this.holding) {
         this.progress += dt / FILL_SEC;
         if (this.progress >= MAX) this.settle(false);   // 一直按着就是滑丝
-        else this.drawRing();
+        else { this.drawRing(); this.onGesture('twist', { p: Math.min(this.progress, 1) }); }
       } else if (this.t >= this.nextAt) {
         this.settle(false, true);                       // 到时间没按，算漏
       }

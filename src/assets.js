@@ -6,7 +6,6 @@
 
 export const IMAGES = [
   { key: 'foreman', file: 'foreman.png', w: 420, h: 560 },
-  { key: 'hands', file: 'hands.png', w: 420, h: 300 },
 
   { key: 'face_bright', file: 'face_bright.png', w: 420, h: 420 },
   { key: 'face_fakeSmile', file: 'face_fakesmile.png', w: 420, h: 420 },
@@ -23,6 +22,8 @@ export const IMAGES = [
   { key: 'workshop', file: 'workshop.png', w: 780, h: 1210 }
 ];
 
+// 手也不走素材：手要能分指、能转腕、能跟着打螺丝的进度拧，
+// 一张静态贴图做不到这些，只能上下平移，一眼就假。
 // 诚信哥和开场漫画用代码画，不走素材。
 // 理由：Gemini 画带场景的格子会漂回半写实插画（喷枪渐变、一堆细节背景），
 // 和车间、传送带、工位那套扁平矢量对不上。同一套语言下代码画的反而更统一。

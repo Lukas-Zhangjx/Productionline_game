@@ -6,6 +6,8 @@
 
 export const IMAGES = [
   { key: 'foreman', file: 'foreman.png', w: 420, h: 560 },
+  { key: 'agent', file: 'agent.png', w: 420, h: 560 },
+  { key: 'boy', file: 'boy.png', w: 300, h: 420 },
   { key: 'exec', file: 'exec.png', w: 300, h: 420 },
   { key: 'mate_a', file: 'mate_a.png', w: 240, h: 330 },
   { key: 'mate_b', file: 'mate_b.png', w: 240, h: 330 },
@@ -35,9 +37,10 @@ export const IMAGES = [
 // 一张图只会平移才假，三张图加变换就不假了，而且比代码画的好看。
 // 缺图时退回代码画的手（见 ui/Hands.js），游戏照样能玩。
 //
-// 诚信哥和开场漫画用代码画，不走素材。
-// 理由：Gemini 画带场景的格子会漂回半写实插画（喷枪渐变、一堆细节背景），
-// 和车间、传送带、工位那套扁平矢量对不上。同一套语言下代码画的反而更统一。
+// 开场漫画的三个格子用代码画，但格子里的诚信哥用贴图。
+// 理由：让 Gemini 画「带场景的一整格」会漂回半写实插画（喷枪渐变、一堆细节背景），
+// 和车间、传送带那套扁平矢量对不上；只画「白底上的一个人」就很稳。
+// 所以人物一律单独出图，场景和构图留给代码。
 
 export const SOUNDS = [
   { key: 'bgm_shift', file: 'bgm_shift.mp3', loop: true },

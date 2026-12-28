@@ -4,24 +4,21 @@
 // 偶尔搭句话，才像在上班。
 import { C } from './palette.js';
 import { has } from '../assets.js';
+import { personSprite } from './sprite.js';
 
 const HEAD = 62;
 
 /** 三种同事，只差颜色和几个细节，轮廓一致，一眼看得出是同一批工人 */
 const MATES = [
-  { shirt: 0x4f7fa8, hair: 0x2a2320, ponytail: true, note: 'clipboard' },
-  { shirt: 0x5b7f6a, hair: 0x9a958c, hunch: true, note: 'cigarette' },
-  { shirt: 0x6a6f9a, hair: 0x2a2320, fat: true, note: 'headphones' }
+  // 工服是统一的浅蓝，三个人靠头发、体型和手里的东西区分，不靠衣服颜色
+  { shirt: C.cloth, hair: 0x2a2320, ponytail: true, note: 'clipboard' },
+  { shirt: C.cloth, hair: 0x9a958c, hunch: true, note: 'cigarette' },
+  { shirt: C.cloth, hair: 0x2a2320, fat: true, note: 'headphones' }
 ];
 
 export function buildMate(scene, kind = 0) {
   const key = ['mate_a', 'mate_b', 'mate_c'][kind % 3];
-  if (has(scene, key)) {
-    const img = scene.add.image(0, 0, key).setOrigin(0.5, 1).setDisplaySize(176, 242);
-    const sh = scene.add.graphics();
-    sh.fillStyle(C.shadow, 0.22).fillEllipse(0, 0, 108, 20);
-    return scene.add.container(0, 0, [sh, img]);
-  }
+  if (has(scene, key)) return personSprite(scene, key, 240);
   const m = MATES[kind % MATES.length];
   const g = scene.add.graphics();
   const line = (w = 6) => g.lineStyle(w, C.ink, 1);
@@ -35,7 +32,7 @@ export function buildMate(scene, kind = 0) {
   }
   g.fillStyle(m.shirt, 1).fillRoundedRect(-bw / 2, -116, bw, 84, 24);
   line(7).strokeRoundedRect(-bw / 2, -116, bw, 84, 24);
-  g.fillStyle(C.panelDim, 1).fillRect(-bw / 2, -116, bw, 11);
+  g.fillStyle(C.clothLt, 1).fillRect(-bw / 2, -116, bw, 11);
   g.fillStyle(C.skin, 1).fillCircle(-bw / 2 - 10, -66, 17).fillCircle(bw / 2 + 10, -66, 17);
   line(5).strokeCircle(-bw / 2 - 10, -66, 17).strokeCircle(bw / 2 + 10, -66, 17);
 
@@ -69,12 +66,7 @@ export function buildMate(scene, kind = 0) {
  * 一眼就知道来的不是同一个级别的人。
  */
 export function buildExec(scene) {
-  if (has(scene, 'exec')) {
-    const img = scene.add.image(0, 0, 'exec').setOrigin(0.5, 1).setDisplaySize(208, 291);
-    const sh = scene.add.graphics();
-    sh.fillStyle(C.shadow, 0.26).fillEllipse(0, 0, 116, 22);
-    return scene.add.container(0, 0, [sh, img]);
-  }
+  if (has(scene, 'exec')) return personSprite(scene, 'exec', 278);
   const g = scene.add.graphics();
   const line = (w = 7) => g.lineStyle(w, C.ink, 1);
   const H = 76;

@@ -1,7 +1,8 @@
 # 素材清单
 
-**当前进度：19 / 21 张就位**。还缺 `workshop`（车间背景）和 `agent`（诚信哥），
-这两张都由代码画顶着，而且代码画的反而更统一，见文件末尾那节。
+**当前进度：20 / 21 张就位**。只缺 `workshop`（车间背景），由代码画顶着——
+让 Gemini 画「带场景的一整格」会漂回半写实插画，和车间那套扁平矢量对不上；
+只画「白底上的一个人」才稳，所以人物单独出图、场景和构图留给代码。
 缺的那些游戏会自动用代码画的图形顶上，所以可以一张一张补。
 
 
@@ -36,7 +37,8 @@ skin #f0c9a0, cloth blue #4f7fa8, cardboard #b07f4a.
 | `foreman.png` | 420 × 560 | 组长：秃头戴一顶小帽，两撇细胡子，大肚子，芥末黄背带工装，脖子上挂哨子，两手叉腰。**轮廓要圆要宽**，远远一眼就认得出是他 | `A short fat bald factory foreman with a tiny cap perched on his head, thin curled mustache, huge round belly, mustard-yellow overalls, a whistle on a cord around his neck, both hands on his hips, flat 2D cartoon, thick outlines, standing front view, full body including feet` |
 | `exec.png` | 300 × 420 | 西装领导：深蓝西装、红领带、公文包，身板又高又瘦。**轮廓要和组长相反**（组长圆胖矮，他瘦高），不用画凶，礼貌闭嘴微笑就行 | `A tall slim company executive in a navy business suit with a red tie, holding a briefcase, neat short hair, polite closed-mouth smile, flat 2D cartoon, thick outlines, standing front view, full body including shoes` |
 | `mate_a.png` `mate_b.png` `mate_c.png` | 各 240 × 330 | 三个同事，统一的蓝色工衣：马尾女工拿记录板 / 白头发男工耳朵上夹铅笔 / 胖男工戴耳机。**一张图里排三个人再切开** | `Three factory workers standing side by side with clear gaps between them, all wearing the same blue work shirt: a woman with a ponytail holding a clipboard, a grey-haired man with a pencil behind his ear, a chubby man wearing headphones. Flat 2D cartoon, thick outlines, front view, full body, plain white background` |
-| `agent.png` | 420 × 560 | 诚信哥：黑中介。墨镜、大金链、花衬衫、一颗金牙、腋下夹皮包。**要多可疑有多可疑，嘴上要多热情有多热情** | `A sleazy but cheerful job broker, huge round head, dark sunglasses, thick gold chain necklace, loud floral shirt, one gold tooth showing in a big friendly grin, leather pouch under his arm, standing three-quarter view, full body` |
+| `boy.png` | 300 × 420 | 主角：瘦，浅蓝工服，拎帆布包，怯生生的闭嘴笑。**窄轮廓** | `A thin shy teenage boy worker in a light blue work shirt and dark trousers, short black hair, small closed-mouth smile, holding a canvas bag` |
+| `agent.png` | 420 × 560 | 诚信哥：墨镜、大金链、花衬衫、一颗金牙、腋下夹皮包、竖大拇指。**要多可疑有多可疑，嘴上要多热情有多热情**。他不是厂里的人，所以不穿工服 | `A cheerful over-friendly job recruiter: big round head, dark sunglasses, slicked-back black hair, a thick gold chain necklace, a loud floral shirt with a big flower pattern, one gold tooth showing in a wide grin, a small leather pouch tucked under one arm, the other hand giving a thumbs up` |
 
 三个同事是一张图切出来的，用：
 
@@ -44,7 +46,47 @@ skin #f0c9a0, cloth blue #4f7fa8, cardboard #b07f4a.
 python3 scripts/asset-split.py ~/Downloads/Gemini_xxx.png 240 330 mate_a mate_b mate_c
 ```
 
-**生成人物的两条经验**（都是实际撞上的）：
+### 立绘按「身高」摆，不按画布尺寸摆
+
+出图之后要跑一遍 `asset-trim.py` 把透明边裁掉：
+
+```bash
+python3 scripts/asset-trim.py foreman agent boy exec mate_a mate_b mate_c
+```
+
+不裁的话，人物在画布里占多少是随机的（实测 0.75 到 0.85 都有）：
+代码里给的 `setDisplaySize` 是画布的尺寸不是人的尺寸，同样的数字出来一个大一个小，
+而且脚离画布底边还有一截，人会浮在自己的影子上方。
+
+裁完用 `ui/sprite.js` 的 `personSprite(scene, key, 身高)` 摆，宽度跟着原图比例走，
+原点在脚底，谁都踩在同一条地平线上。现在的身高：组长 235、领导 278、同事 240、
+诚信哥 290、主角 278。
+
+**零件和手不能裁**：好叶片和坏叶片要保持同一个取景框，各裁各的会让次品缩放得
+和良品不一样大；三张手势图同理，裁了就对不上位置。
+
+### 工服统一浅蓝 `#6cb8e1`
+
+主角、组长、三个同事穿的是同一套工服，颜色是 `src/ui/palette.js` 里的 `C.cloth`。
+出图时一定要在提示词里写 **LIGHT BLUE**，别让它自己挑——原来组长那版是土黄的，
+和车间的工业绿顶在一起又脏又闷。
+
+区分人物靠体型、头发和手里的东西，**不靠衣服颜色**。
+诚信哥（花衬衫）和西装领导（深蓝西装）不是厂里的人，不穿工服，这个对比本身就是信息。
+
+生成的立绘里颜色是烤死的，所以改工服颜色时贴图要跟着换，别只改 `palette.js`：
+
+```bash
+python3 scripts/asset-recolor.py assets/hand_open.png 4f7ea4 6cb8e1
+```
+
+它整体平移 RGB 差值而不是直接刷色，平涂块的描边和抗锯齿过渡都还在。
+**手的袖口尤其不能漏**——手在屏幕下方一直占着三分之一，和胳膊两个蓝一眼就看得出来。
+
+**生成人物的三条经验**（都是实际撞上的）：
+
+- 下载下来**可能是 JPEG，没有 alpha**。`asset-prep.py` 会先把白底抠掉再裁：
+  从四边漫水填充，只有和画面边缘连通的那片白才算背景，所以牙齿、眼白不会被打出洞。
 
 - 一次对话里出过错，后面再怎么改提示词都会继续出错。**换一个新对话重开**，别在原对话里纠缠。
 - 带"凶"「menacing」「冷笑」这类词会被拒。西装领导改成中性的 `polite closed-mouth smile` 就过了——

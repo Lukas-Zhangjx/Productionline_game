@@ -10,10 +10,45 @@ Gemini 出的图是 1728×2304 这种尺寸、单张 6 MB 以上，直接用会�
   python3 scripts/asset-prep.py ~/Downloads/Gemini_xxx.png foreman 420 560
 """
 import sys, os
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+
+def key_white(im, block=4, white=240):
+    """把白底抠成透明。Gemini 现在有时给 JPEG，没有 alpha，直接按 alpha 裁会裁出一条。
+
+    不能简单地"凡是白的就透明"——牙齿、眼白、衬衫上的白块会被打出洞。
+    所以从四边往里漫水填充，只有和画面边缘连通的那片白才算背景。
+
+    漫水在 1/block 的缩略图上做（全尺寸是四百万像素，纯 Python 的
+    floodfill 太慢）。缩的时候用 BOX 再卡死 255，等于"整块全白才算白"，
+    黑描边在小图上反而变粗，水漏不进人物里面。
+    """
+    im = im.convert('RGBA')
+    if im.getchannel('A').getextrema()[0] < 255:
+        return im                                   # 本来就有透明通道，不用抠
+
+    r, g, b = im.convert('RGB').split()
+    lum = ImageChops.darker(ImageChops.darker(r, g), b)      # 三通道取最小
+    mask = lum.point(lambda v: 255 if v >= white else 0)
+
+    w, h = im.size
+    small = mask.resize((max(1, w // block), max(1, h // block)), Image.BOX)
+    small = small.point(lambda v: 255 if v >= 255 else 0)
+    d = ImageDraw.Draw(small)
+    for xy in [(0, 0), (small.width - 1, 0), (0, small.height - 1), (small.width - 1, small.height - 1)]:
+        if small.getpixel(xy) == 255:
+            ImageDraw.floodfill(small, xy, 128, thresh=0)
+    bg = small.point(lambda v: 255 if v == 128 else 0).resize((w, h), Image.NEAREST)
+    bg = bg.filter(ImageFilter.MaxFilter(7))                 # 把 BOX 保守掉的那几像素补回来
+
+    # 背景区里按"离白多远"给 alpha，描边的抗锯齿边就不会留一圈白毛；
+    # 背景区以外一律不透明。
+    soft = lum.point(lambda v: 255 - v)
+    im.putalpha(ImageChops.lighter(soft, ImageChops.invert(bg)))
+    return im
 
 def prep(src, name, w, h, pad=0.02, colors=64):
-    im = Image.open(src).convert('RGBA')
+    im = key_white(Image.open(src))
     bbox = im.getbbox()                       # 按 alpha 裁掉四周空白
     if bbox:
         im = im.crop(bbox)

@@ -67,15 +67,23 @@ export class Shift extends Scene {
     return led;
   }
 
-  /** 这个半天要做哪几个工位。被机器顶掉的改成擦灰，丧气时跳掉第一个还没被顶掉的。 */
+  /**
+   * 这个半天做什么。
+   * 一次只在一条线上，一个半天 = 这条线的三关，关越往后件数越多、传送带越快。
+   * 被机器顶掉几个工位 = 你现在在第几条线上，三条全没了就是光荣下岗（走结局）。
+   * 丧气时跳掉这个半天的第一关。
+   */
   planQueue() {
-    let toSkip = sp.skipCount(this.run.spirit);
-    const q = [];
-    CONFIG.stationOrder.forEach((key, i) => {
-      if (i < this.run.machines) { q.push('dust'); return; }
-      if (toSkip > 0) { toSkip -= 1; return; }
-      q.push(key);
-    });
+    const key = CONFIG.stationOrder[this.run.machines];
+    if (!key) return [];                      // 三条线全被顶了，这半天不该发生
+    const skip = sp.skipCount(this.run.spirit);
+    const n = Math.max(0, CONFIG.stagesPerHalf - skip);
+    const q = Array.from({ length: n }, () => key);
+    // 从第二条线开始，半天里偶尔有一关是去给顶掉你的那台机器擦灰。
+    // 钱只有一半，而且不计良率——你现在是给机器打下手。
+    if (this.run.machines > 0 && n > 1 && Math.random() < CONFIG.dustChance) {
+      q[1 + Math.floor(Math.random() * (n - 1))] = 'dust';
+    }
     return q;
   }
 
@@ -319,7 +327,7 @@ export class Shift extends Scene {
     this.index += 1;
     if (this.index >= this.queue.length) return this.endHalf();
     const key = this.queue[this.index];
-    this.bar.setHeader(this.run.day, this.half, STATION_NAMES[key]);
+    this.bar.setHeader(this.run.day, this.half, STATION_NAMES[key], (this.run.stage || 0) + 1);
 
     const Maker = MAKERS[key];
     if (!Maker) return this.nextStation();
@@ -341,13 +349,15 @@ export class Shift extends Scene {
       spirit: this.run.spirit,
       firstTime,
       easySec: this.run.easySec || 0,
-      idleSec: sp.idleSecFor(this.run.spirit)
+      idleSec: sp.idleSecFor(this.run.spirit),
+      level: this.run.stage || 0
     });
   }
 
   afterStation() {
     this.station.stop();
     this.station = null;
+    this.run.stage = (this.run.stage || 0) + 1;     // 过了一关，下一关更难
     this.hint.setText('换下一个工位');
     this.time.delayedCall(CONFIG.switchSec * 1000, () => this.nextStation());
   }

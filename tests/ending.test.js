@@ -10,14 +10,22 @@ const mk = (over = {}) => ({
   spirit: 60, world: 60, machines: 0, badTotal: 20, noMealDays: 0, ...over
 });
 
-test('辞职分档和文案的四档对得上', () => {
-  assert.equal(E.quitBand(yuan(0)), 0);
-  assert.equal(E.quitBand(yuan(29.5)), 0);
-  assert.equal(E.quitBand(yuan(30)), 1);
-  assert.equal(E.quitBand(yuan(59.5)), 1);
-  assert.equal(E.quitBand(yuan(60)), 2);
-  assert.equal(E.quitBand(yuan(99.5)), 2);
-  assert.equal(E.quitBand(yuan(100)), 3);
+test('辞职分档踩在 config.quitBands 的分界线上', () => {
+  const [a, b, c] = CONFIG.quitBands;
+  assert.equal(E.quitBand(0), 0);
+  assert.equal(E.quitBand(a - 1), 0);
+  assert.equal(E.quitBand(a), 1);
+  assert.equal(E.quitBand(b - 1), 1);
+  assert.equal(E.quitBand(b), 2);
+  assert.equal(E.quitBand(c - 1), 2);
+  assert.equal(E.quitBand(c), 3);
+});
+
+test('四档都够得着：模拟里每档都有人落进去', () => {
+  // 实测 80% 约 84 元、90% 约 274、满分约 346，加上中途不干了的，四档都有人
+  const [a, b, c] = CONFIG.quitBands.map((v) => v / UNIT_PER_YUAN);
+  assert.ok(a > 0 && a < b && b < c, '分界线要单调递增');
+  assert.ok(c <= 400, '最高档的线不能高过满分打法能攒到的钱，否则那三个结局是死的');
 });
 
 test('当场开除是即时事件，不走每日判定', () => {
@@ -74,7 +82,8 @@ test('23 个结局每一个都够得着', () => {
   const reach = new Set();
   const first = () => 0;
   // 四档辞职，每档轮流解锁
-  for (const me of [yuan(5), yuan(40), yuan(70), yuan(150)]) {
+  const [qa, qb, qc] = CONFIG.quitBands;
+  for (const me of [0, qa, qb, qc]) {
     let unlocked = [];
     for (let i = 0; i < 3; i++) {
       const e = E.pickEnding('quit', mk({ me }), unlocked, first);

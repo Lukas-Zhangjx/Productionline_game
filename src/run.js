@@ -10,7 +10,8 @@ export function newRun() {
     company: s.company, companyEarned: 0,
     me: s.me,
     spirit: s.spirit, world: s.world,
-    machines: 0,
+    machines: 0,            // 被机器顶掉几个工位 = 你现在在第几条产线
+    stage: 0,               // 当前这条线上过了几关。调线时清零
     badTotal: 0, noMealDays: 0,
     payLevel: 0,
     otStreak: 0,

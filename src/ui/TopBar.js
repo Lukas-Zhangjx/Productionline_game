@@ -35,9 +35,9 @@ export class TopBar {
     this.me.setColor(HEX(run.me < 0 ? C.bad : C.gold));
   }
 
-  setHeader(day, half, stationName) {
+  setHeader(day, half, stationName, level) {
     this.day.setText(`第 ${day} 天 · ${half === 0 ? '上半天' : '下半天'}`);
-    this.station.setText(stationName);
+    this.station.setText(level ? `${stationName} 第 ${level} 关` : stationName);
   }
 
   setLeft(n) {

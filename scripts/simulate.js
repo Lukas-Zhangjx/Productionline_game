@@ -1,6 +1,6 @@
 // 用程序把一整局跑很多遍，看数值配得对不对。改了 config.js 就要重跑。
 // 用法：node scripts/simulate.js [局数]
-import { CONFIG, toYuan } from '../src/config.js';
+import { CONFIG, toYuan, UNIT_PER_YUAN } from '../src/config.js';
 import * as econ from '../src/rules/economy.js';
 import * as sp from '../src/rules/spirit.js';
 
@@ -21,22 +21,32 @@ function newRun() {
   return {
     day: 1, company: s.company, companyEarned: 0, me: s.me,
     spirit: s.spirit, world: s.world, machines: 0,
-    badTotal: 0, noMealDays: 0, payLevel: 0, otStreak: 0
+    badTotal: 0, noMealDays: 0, payLevel: 0, otStreak: 0, stage: 0
   };
 }
 
-/** 一个半天：三个工位依次做。被机器顶掉的改成擦灰，丧气时跳掉第一个还没被顶掉的。 */
+/**
+ * 一个半天：当前这条线的三关，关越往后件数越多、传送带越快。
+ * 调线之后偶尔摊上一关擦灰（钱减半、不计良率）。
+ */
 function playHalf(run, led, spirit, { accuracy }, rng) {
-  const ops = sp.opsFor(CONFIG.opsPerStation, spirit);
+  const key = CONFIG.stationOrder[run.machines];
+  if (!key) return { led, spirit: sp.afterHalf(spirit) };
   let toSkip = sp.skipCount(spirit);
-  CONFIG.stationOrder.forEach((station, i) => {
-    const dust = i < run.machines;
-    if (!dust && toSkip > 0) { toSkip -= 1; return; }
+  for (let i = 0; i < CONFIG.stagesPerHalf; i++) {
+    if (toSkip > 0) { toSkip -= 1; continue; }
+    const dust = run.machines > 0 && i > 0 && rng() < CONFIG.dustChance;
+    const level = Math.min(run.stage, CONFIG.stage.maxLevel);
+    const ops = sp.opsFor(CONFIG.opsPerStation + level * CONFIG.stage.opsAdd, spirit);
     for (let n = 0; n < ops; n++) {
       const foremanNear = rng() < FOREMAN_SHARE;
-      led = econ.applyOp(led, { ok: rng() < accuracy, station, foremanNear, dust });
+      led = econ.applyOp(led, {
+        ok: dust ? true : rng() < accuracy,
+        station: dust ? 'dust' : key, foremanNear, dust
+      });
     }
-  });
+    run.stage += 1;
+  }
   return { led, spirit: sp.afterHalf(spirit) };
 }
 
@@ -86,7 +96,9 @@ function playDay(run, strat, rng) {
     overtime, fined: led.fines > 0, rested: !overtime,
     ateRice: lunch === 'rice' || dinner === 'rice', gotBonus: led.bonuses > 0
   });
+  const beforeLines = run.machines;
   next.machines = econ.machinesDue(next.companyEarned);
+  if (next.machines > beforeLines) next.stage = 0;   // 调线，新线从第 1 关重来
   return { run: next, led, overtime };
 }
 
@@ -96,7 +108,7 @@ function playRun(strat, rng) {
     const r = playDay(run, strat, rng);
     run = r.run;
     if (run.company < 0) return { ending: 'bankrupt', run };
-    if (run.machines >= 3) return { ending: 'automated', run };
+    if (run.machines >= CONFIG.stationOrder.length) return { ending: 'automated', run };
     if (run.noMealDays >= 3) return { ending: 'hungry', run };
     if (run.day >= CONFIG.maxDay) return { ending: 'contract', run };
     run.day += 1;
@@ -211,4 +223,23 @@ if (process.argv.includes('--cap')) {
   }
   CONFIG.overtime.maxStreak = keepCap;
   CONFIG.overtime.pay = keepPay;
+}
+
+// 调线阈值定多少，一局才是 7–10 天？扫一遍。
+// 关卡 escalation 让一天的产出翻了一倍多，原来的阈值四天就打完了。
+if (process.argv.includes('--lines')) {
+  console.log('\n调线阈值扫描（100% 和 80% 准确率下，一局多少天）');
+  const keep = [...CONFIG.machinesAt];
+  const Y = UNIT_PER_YUAN;
+  for (const [a, b, c] of [
+    [2800, 5600, 9600], [4000, 9000, 15000], [5000, 11000, 19000],
+    [6000, 13000, 22000], [7000, 15000, 26000]
+  ]) {
+    CONFIG.machinesAt = [a * Y, b * Y, c * Y];
+    const t100 = trial('x', 1.0, false, Math.min(N, 200));
+    const t80 = trial('x', 0.8, false, Math.min(N, 200));
+    console.log(`  ${String(a).padStart(5)}/${String(b).padStart(5)}/${String(c).padStart(5)}: ` +
+      `100% ${t100.days} 天 ${t100.main}　80% ${t80.days} 天 ${t80.main}`);
+  }
+  CONFIG.machinesAt = keep;
 }

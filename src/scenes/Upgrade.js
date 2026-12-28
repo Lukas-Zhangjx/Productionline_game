@@ -1,32 +1,42 @@
 import { Scene } from 'phaser';
-// 新机器进厂，约 3 秒。公司赚够了就买一台，顶掉你一个工位。
+// 调线。公司赚够了，就买机器顶掉你这条线，把你挪到下一条。
+//
+// 这是升级也是降级，看你怎么算：你干得越好，公司越快买得起机器，
+// 你就越快被顶走。文案不点破，画面也不点破，让玩家自己回过味来。
 import { CONFIG } from '../config.js';
 import { C, FONT, HEX } from '../ui/palette.js';
+import { cjkWrap } from '../ui/text.js';
 import { buildWorkshop } from '../ui/Workshop.js';
 import { buildForeman } from '../ui/Foreman.js';
 import { showBubble } from '../ui/Bubble.js';
 import { STATION_NAMES, BOSS_LINES } from '../data/lines.js';
 import * as lines from '../rules/lines.js';
 
+const L = CONFIG.layout;
+
 export class Upgrade extends Scene {
   constructor() { super('Upgrade'); }
 
   create() {
-    const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
     const run = this.registry.get('run');
     const taken = CONFIG.stationOrder[run.machines - 1];
+    const next = CONFIG.stationOrder[run.machines];
 
     this.room = buildWorkshop(this);
     const boss = buildForeman(this).setDepth(4);
-    boss.x = 180; boss.y = L.foremanY;
+    boss.x = 170; boss.y = L.foremanY;
 
-    this.add.text(L.w / 2, 240, '新机器进厂了', { ...FONT.title, fontSize: '52px' })
+    this.add.text(L.w / 2, 230, '调线', { ...FONT.title, fontSize: '56px' })
       .setOrigin(0.5).setDepth(600);
-    this.add.text(L.w / 2, 320, `${STATION_NAMES[taken]}这个活，以后归它`, { ...FONT.smallLt })
-      .setOrigin(0.5).setDepth(600).setAlpha(0.8);
+    const w = 600;
+    this.add.text(L.w / 2, 320,
+      `${STATION_NAMES[taken]}这个活，以后归机器。\n你调去${STATION_NAMES[next] || '别处'}。`, {
+        ...FONT.smallLt, align: 'center', lineSpacing: 12,
+        wordWrap: { width: w, callback: cjkWrap(w) }
+      }).setOrigin(0.5).setDepth(600);
 
-    // 机器从右边推进来，停在你的工位上
+    // 机器从右边推进来，停在你原来的工位上
     const m = this.add.graphics();
     m.fillStyle(C.metal, 1).fillRoundedRect(-140, -130, 280, 230, 18);
     m.lineStyle(8, C.ink, 1).strokeRoundedRect(-140, -130, 280, 230, 18);
@@ -44,14 +54,22 @@ export class Upgrade extends Scene {
       this.time.delayedCall(1200, () => showBubble(this, line.text, { y: 560, ms: 1800 }));
     }
 
-    this.time.delayedCall(3000, () => {
-      this.registry.set('half', 0);
-      this.scene.start('Shift');
-    });
-    this.input.on('pointerdown', () => {
-      this.registry.set('half', 0);
-      this.scene.start('Shift');
-    });
+    this.add.text(L.w / 2, L.h - 90, '新线从第 1 关重来，但是零件不一样了', {
+      ...FONT.tiny
+    }).setOrigin(0.5).setDepth(600).setAlpha(0.6);
+
+    this.time.delayedCall(3200, () => this.go());
+    this.input.on('pointerdown', () => this.go());
+  }
+
+  go() {
+    if (this.went) return;
+    this.went = true;
+    const run = this.registry.get('run');
+    run.stage = 0;                     // 新线从第 1 关重来
+    this.registry.set('run', run);
+    this.registry.set('half', 0);
+    this.scene.start('Shift');
   }
 
   update(_t, dt) { this.room.update(Math.min(dt, 50) / 1000, 150); }

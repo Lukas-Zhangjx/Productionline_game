@@ -10,7 +10,8 @@
     "sweep": "node scripts/simulate.js 500 --sweep",
     "build": "node scripts/build.mjs",
     "serve": "node scripts/build.mjs && python3 -m http.server 8777 --directory dist",
-    "cap": "node scripts/simulate.js 500 --cap"
+    "cap": "node scripts/simulate.js 500 --cap",
+    "lines": "node scripts/simulate.js 300 --lines"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

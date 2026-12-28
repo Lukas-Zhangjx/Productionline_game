@@ -15,8 +15,9 @@ export class Station {
   }
 
   /**
-   * ctx: { day, spirit, firstTime, easySec, idleSec, ops }
+   * ctx: { day, spirit, firstTime, easySec, idleSec, ops, level }
    * ops 只有加班时才传（固定 15 件），平时按精神算。
+   * level 是这条线上的第几关（从 0 起），越往后件数越多、传送带越快。
    * 件数按精神打折，间隔同步拉长，所以慢下来只是少赚，不会来不及。
    */
   start(ctx) {
@@ -28,7 +29,11 @@ export class Station {
     this.sinceAction = 0;
     this.missRun = 0;
 
-    this.scoreOps = ctx.ops ?? opsFor(CONFIG.opsPerStation, ctx.spirit);
+    // 关卡难度：件数往上加，传送带往上提。封顶是为了别把后期变成受刑。
+    this.level = Math.min(ctx.level ?? 0, CONFIG.stage.maxLevel);
+    const base = CONFIG.opsPerStation + this.level * CONFIG.stage.opsAdd;
+    this.scoreOps = ctx.ops ?? opsFor(base, ctx.spirit);
+    this.levelSpeed = 1 + this.level * CONFIG.stage.speedUp;
     this.daySpeed = Math.pow(1.04, Math.max(0, ctx.day - 1));
     this.slow = slowRate(ctx.spirit);
     this.practiceLeft = ctx.firstTime ? 3 : 0;
@@ -39,7 +44,7 @@ export class Station {
 
   /** 当前这一件的间隔。前 3 件减速练习，功能饮料让前 10 秒也慢下来。 */
   interval() {
-    let mul = this.daySpeed * this.slow;
+    let mul = this.daySpeed * this.levelSpeed * this.slow;
     if (this.practiceLeft > 0) mul *= 0.5;
     if (this.easyLeft > 0) mul *= 0.7;
     return this.baseInterval / mul;

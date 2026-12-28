@@ -36,6 +36,7 @@ export const EVENT_ENDINGS = [
 
   { id: 'e_benpin', on: 'hungry', when: {}, title: '次品本品', text: '我趴在传送带上睡着了，被当成次品拣了出来。我看了看自己，判得没毛病。' },
   { id: 'e_kexing', on: 'bossAngry', when: {}, title: '组长克星', text: '组长急得自己上手，连错六个。他看看我，我看看他。那天谁也没提扣钱的事。' },
+  { id: 'e_shaji', on: 'fired', when: {}, title: '杀鸡儆猴', text: '领导走的时候拍了拍我的肩膀，说年轻人要能吃苦。第二天车间贴了张纸，说要向我学习，别像我。' },
   { id: 'e_manqin', on: 'contract', when: {}, title: '满勤战士', text: '合同到期，诚信哥开车来接我去下一家，还帮我拎行李。行李费二十，他说先欠着，他信我。' }
 ];
 

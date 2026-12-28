@@ -63,8 +63,12 @@ export class Station {
     }
   }
 
-  /** 练习的前 3 件不扣钱也不计数，但照样给反馈。 */
-  report(ok, x, y) {
+  /**
+   * 练习的前 3 件不扣钱也不计数，但照样给反馈。
+   * auto = true 表示这是系统判的漏件（东西自己过去了），不是玩家动的手。
+   * 领导的「有没有在干活」只认玩家主动做的，不然站着不动也会被算成在干活。
+   */
+  report(ok, x, y, { auto = false } = {}) {
     this.sinceAction = 0;
     const practice = this.practiceLeft > 0;
     if (practice) this.practiceLeft -= 1;
@@ -73,7 +77,7 @@ export class Station {
       this.missRun = 0;
       this.onIdleTick?.();
     }
-    this.onResult({ ok, x, y, practice, station: this.key });
+    this.onResult({ ok, x, y, practice, auto, station: this.key });
   }
 
   finish() {

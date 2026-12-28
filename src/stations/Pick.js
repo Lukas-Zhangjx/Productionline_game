@@ -16,6 +16,7 @@ export class Pick extends Station {
   onStart() {
     const L = CONFIG.layout;
     this.total = this.scoreOps * 2;          // 一半好一半坏，坏的才算钱
+    this.lastLane = -1;
     this.badLeft = this.scoreOps;
     this.goodLeft = this.scoreOps;
     this.nextAt = 0;
@@ -30,8 +31,13 @@ export class Pick extends Station {
     if (bad) this.badLeft -= 1; else this.goodLeft -= 1;
 
     const it = this.acquire(bad ? 'bad' : 'good', () => this.makeBlade(bad));
+    // 三排轮着来，不要连着两件落在同一排——那样眼睛不用扫，就没意思了
+    const lanes = L.lanes;
+    let lane = Math.floor(Math.random() * lanes.length);
+    if (lane === this.lastLane) lane = (lane + 1 + Math.floor(Math.random() * 2)) % lanes.length;
+    this.lastLane = lane;
     it.x = L.w + R * 2;
-    it.y = L.beltY - 10;
+    it.y = lanes[lane];
     it.r = R;
     it.bad = bad;
     this.items.push(it);
@@ -106,7 +112,7 @@ export class Pick extends Station {
       if (it.x < -R * 2) {
         it.dead = true;
         if (it.bad) {
-          this.report(false, it.x, it.y);            // 漏掉坏的算错
+          this.report(false, it.x, it.y, { auto: true });   // 漏掉坏的算错，但不是玩家动的手
         } else {
           // 好的自己过去不算钱，但「忍住不点」也是在干活：
           // 不在这里把偷懒计时清零的话，连着来六片好的就够 5.4 秒，

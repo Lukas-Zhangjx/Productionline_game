@@ -12,6 +12,8 @@ import { showBubble } from '../ui/Bubble.js';
 import { buildWorkshop } from '../ui/Workshop.js';
 import { buildForeman } from '../ui/Foreman.js';
 import { buildHands } from '../ui/Hands.js';
+import { buildMate, buildExec } from '../ui/Mate.js';
+import { EXEC_LINES, MATE_LINES } from '../data/lines.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
 import { Label } from '../stations/Label.js';
@@ -32,11 +34,14 @@ export class Shift extends Scene {
     this.room = buildWorkshop(this);
     this.buildForeman();
     this.hands = buildHands(this);
+    this.buildMates();
+    this.buildExec();
     this.bar = new TopBar(this);
     this.bar.setMoney(this.run);
     this.hint = this.add.text(L.w / 2, L.hintY, '', { ...FONT.tiny }).setOrigin(0.5).setDepth(600);
 
     this.queue = this.planQueue();
+    this.actions = 0;
     this.okRun = 0;
     this.index = -1;
     this.station = null;
@@ -45,6 +50,10 @@ export class Shift extends Scene {
     // flecks 不清，池子里装的是上一局已经销毁的对象，复用就炸。
     this.lastLineT = -999;
     this.flecks = [];
+
+    platform.setMuted(this.registry.get('save')?.sound === false);
+    platform.playSound('bgm_shift', { loop: true, volume: 0.32 });
+    this.events.once('shutdown', () => platform.stopSound('bgm_shift'));
 
     if (this.half === 0 && this.run.spirit < 20) {
       this.say(sp.isBurnout(this.run.spirit) ? 'oversleep' : 'sleepy');
@@ -75,12 +84,37 @@ export class Shift extends Scene {
   buildForeman() {
     const L = CONFIG.layout;
     this.foreman = buildForeman(this).setDepth(4);
-    this.foreman.x = 150;
     this.foreman.y = L.foremanY;
+    this.foreman.setVisible(false);          // 默认不在场
     this.shadow = this.add.graphics().setDepth(700);
-    this.fState = 'away';
+    this.fState = 'off';
     this.fTimer = this.rand(CONFIG.foreman.gapSec);
     this.walkDir = 1;
+  }
+
+  /** 同事偶尔从背后走过去，有时搭句话 */
+  buildMates() {
+    const L = CONFIG.layout;
+    this.mates = [0, 1, 2].map((k) => {
+      const m = buildMate(this, k).setDepth(3).setScale(0.82);
+      m.y = L.horizon - 6;
+      m.setVisible(false);
+      return m;
+    });
+    this.mateTimer = this.rand(CONFIG.mate.gapSec);
+    this.mateOn = null;
+  }
+
+  /** 西装领导：来之前有预警，在场时被抓到摸鱼当场开除 */
+  buildExec() {
+    const L = CONFIG.layout;
+    this.exec = buildExec(this).setDepth(6).setScale(0.95);
+    this.exec.y = L.foremanY;
+    this.exec.x = L.w + 200;
+    this.exec.setVisible(false);
+    this.alarm = this.add.graphics().setDepth(760);
+    this.eState = 'off';
+    this.eTimer = this.rand(CONFIG.exec.firstSec);
   }
 
   rand([a, b]) { return a + Math.random() * (b - a); }
@@ -90,28 +124,169 @@ export class Shift extends Scene {
   updateForeman(dt) {
     const L = CONFIG.layout;
     this.fTimer -= dt;
-    this.foreman.step(dt, this.fState !== 'near');
-    if (this.fState === 'away') {
-      this.foreman.x += this.walkDir * 60 * dt;
-      if (this.foreman.x > L.w - 150 || this.foreman.x < 150) {
-        this.walkDir *= -1;
-        this.foreman.setScale(-this.walkDir, 1);     // 转身
+    const f = this.foreman;
+
+    if (this.fState === 'off') {
+      // 不在场。他不在的时候画面是空的，所以他一出现才有压迫感
+      if (this.fTimer <= 0) {
+        this.fState = 'enter';
+        this.walkDir = Math.random() < 0.5 ? 1 : -1;
+        f.x = this.walkDir > 0 ? -140 : L.w + 140;
+        f.setScale(-this.walkDir, 1);
+        f.setVisible(true);
       }
-      if (this.fTimer <= 0) { this.fState = 'warn'; this.fTimer = CONFIG.foreman.warnSec; }
+      return;
+    }
+
+    f.step(dt, this.fState !== 'near');
+
+    if (this.fState === 'enter') {
+      f.x += this.walkDir * 150 * dt;
+      const target = this.walkDir > 0 ? L.zoneX - 60 : L.zoneX + 60;
+      if ((this.walkDir > 0 && f.x >= target) || (this.walkDir < 0 && f.x <= target)) {
+        this.fState = 'warn';
+        this.fTimer = CONFIG.foreman.warnSec;
+      }
     } else if (this.fState === 'warn') {
       const k = 1 - Math.max(0, this.fTimer) / CONFIG.foreman.warnSec;
       this.drawShadow(k * 0.28);
-      this.foreman.x += (L.zoneX - this.foreman.x) * Math.min(1, dt * 4);
       if (this.fTimer <= 0) { this.fState = 'near'; this.fTimer = this.rand(CONFIG.foreman.staySec); }
-    } else {
+    } else if (this.fState === 'near') {
       this.drawShadow(0.28);
       if (this.fTimer <= 0) {
-        this.fState = 'away';
-        this.fTimer = this.rand(CONFIG.foreman.gapSec);
+        this.fState = 'leave';
         this.bossBad = 0;                     // 他一走，连错数清零
         this.drawShadow(0);
       }
+    } else if (this.fState === 'leave') {
+      f.x += this.walkDir * 170 * dt;
+      if (f.x < -180 || f.x > L.w + 180) {
+        this.fState = 'off';
+        this.fTimer = this.rand(CONFIG.foreman.gapSec);
+        f.setVisible(false);
+      }
     }
+  }
+
+  /** 同事路过 */
+  updateMates(dt) {
+    const L = CONFIG.layout;
+    if (this.mateOn) {
+      this.mateOn.x += this.mateDir * 110 * dt;
+      if (this.mateOn.x < -160 || this.mateOn.x > L.w + 160) {
+        this.mateOn.setVisible(false);
+        this.mateOn = null;
+        this.mateTimer = this.rand(CONFIG.mate.gapSec);
+      }
+      return;
+    }
+    this.mateTimer -= dt;
+    if (this.mateTimer > 0) return;
+    const m = this.mates[Math.floor(Math.random() * this.mates.length)];
+    this.mateDir = Math.random() < 0.5 ? 1 : -1;
+    m.x = this.mateDir > 0 ? -150 : L.w + 150;
+    m.setScale(-this.mateDir * 0.82, 0.82);
+    m.setVisible(true);
+    this.mateOn = m;
+    if (Math.random() < CONFIG.mate.talkChance) {
+      const t = MATE_LINES[Math.floor(Math.random() * MATE_LINES.length)];
+      this.time.delayedCall(1400, () => {
+        if (this.mateOn === m) showBubble(this, t, { x: m.x, y: L.horizon - 230, ms: 1800 });
+      });
+    }
+  }
+
+  /**
+   * 西装领导。
+   * off -> warn（组长先慌，红灯闪，玩家有时间把手放回去）-> here -> leave
+   * 在 here 期间停手超过 execIdleSec 就当场开除。
+   */
+  updateExec(dt) {
+    const L = CONFIG.layout;
+    const E = CONFIG.exec;
+    this.eTimer -= dt;
+
+    if (this.eState === 'off') {
+      if (this.eTimer <= 0) {
+        this.eState = 'warn';
+        this.eTimer = E.warnSec;
+        this.say('bigBossWarn');
+        this.flashAlarm(true);
+      }
+      return;
+    }
+
+    if (this.eState === 'warn') {
+      if (this.eTimer <= 0) {
+        this.eState = 'here';
+        this.eTimer = E.staySec;
+        // 他进场时记一下你做成了多少件，走的时候再看。
+        // 判定就一条：他看着你的这几秒，你一件活都没干成。
+        // 试过用时间算「停手」，也试过复用偷懒事件，两条都不行——
+        // 拣次品里连着来几片好扇叶是常事，忍住不点是正确操作，
+        // 按时间判会抓老实人，按偷懒事件判又抓不到真摸鱼的。
+        this.execActionsAt = this.actions || 0;
+        if (this.station) { this.station.sinceAction = 0; this.station.missRun = 0; }
+        this.exec.setVisible(true);
+        this.tweens.add({ targets: this.exec, x: L.zoneX + 150, duration: 700, ease: 'Quad.out' });
+        this.execSay();
+      }
+      return;
+    }
+
+    if (this.eState === 'here') {
+      // 被抓的判定不在这儿算，走 onIdle()——那是游戏本来就有的偷懒事件，
+      // 已经处理过「停手 5 秒 / 连漏 3 个」和「拣次品里忍住不点也是在干活」的区别。
+      // 自己再算一套时间，必然会把老实干活的人也抓了（试过，确实抓了）。
+      if (this.eTimer <= 0) {
+        const did = (this.actions || 0) - (this.execActionsAt ?? 0);
+        if (did <= 0) return this.fired();     // 他看了半天，你一件都没干成
+        this.eState = 'leave';
+        this.flashAlarm(false);
+        this.say('bigBossGone');
+        this.tweens.add({
+          targets: this.exec, x: L.w + 250, duration: 800,
+          onComplete: () => this.exec.setVisible(false)
+        });
+        this.eTimer = this.rand(E.gapSec);
+      }
+      return;
+    }
+
+    if (this.eState === 'leave' && this.eTimer <= 0) this.eState = 'off';
+  }
+
+  execSay() {
+    const pool = EXEC_LINES.filter((l) => l.on === 'bigBossHere');
+    const l = pool[Math.floor(Math.random() * pool.length)];
+    this.time.delayedCall(900, () => {
+      if (this.eState === 'here') {
+        showBubble(this, l.text, { x: CONFIG.layout.zoneX + 150, y: 430, ms: 2200 });
+      }
+    });
+  }
+
+  /** 预警：红灯闪。看见这个就把手放回传送带上 */
+  flashAlarm(on) {
+    const L = CONFIG.layout;
+    this.alarm.clear();
+    if (this.alarmTween) { this.alarmTween.stop(); this.alarmTween = null; }
+    if (!on) { this.alarm.setAlpha(1); return; }
+    this.alarm.fillStyle(C.bad, 0.5).fillRect(0, L.topBar, L.w, 16);
+    this.alarm.fillStyle(C.bad, 0.5).fillRect(0, L.h - 16, L.w, 16);
+    this.alarm.setAlpha(1);
+    this.alarmTween = this.tweens.add({
+      targets: this.alarm, alpha: 0.15, duration: 320, yoyo: true, repeat: -1
+    });
+  }
+
+  fired() {
+    if (this.eState === 'done') return;
+    this.flashAlarm(false);
+    const l = EXEC_LINES.find((x) => x.on === 'fired');
+    showBubble(this, l.text, { x: CONFIG.layout.zoneX + 150, y: 430, ms: 1600 });
+    this.eState = 'done';
+    this.time.delayedCall(1500, () => this.toEnding('fired'));
   }
 
   drawShadow(a) {
@@ -196,7 +371,12 @@ export class Shift extends Scene {
 
   // —— 计分 ——
 
-  onResult({ ok, x, y, practice, station }) {
+  onResult({ ok, x, y, practice, auto, station }) {
+    // 玩家主动做的才算在干活，练习件也算，系统判的漏件不算。
+    // 领导的判定数的是这个，不是计分数——每个工位头 3 件是练习、按设计不计分，
+    // 数计分的话练习期间会把一直在干活的人也开除；
+    // 把漏件也算进来的话，站着不动又会被算成在干活。
+    if (!auto) this.actions = (this.actions || 0) + 1;
     if (!practice) {
       const before = this.led;
       // 擦灰要带上 dust：公司照常给，你的工钱减半，而且不计良率。
@@ -223,8 +403,14 @@ export class Shift extends Scene {
       this.bossBad = (this.bossBad || 0) + 1;
       if (this.bossBad >= 5) { this.toEnding('bossAngry'); return; }
     }
-    if (after.bonuses > before.bonuses) { this.say('bonus'); this.okRun = 0; return; }
-    if (after.fines > before.fines) { this.say('fine', { station }); this.okRun = 0; return; }
+    if (after.bonuses > before.bonuses) {
+      platform.playSound('sfx_bonus', { volume: 0.6 });
+      this.say('bonus'); this.okRun = 0; return;
+    }
+    if (after.fines > before.fines) {
+      platform.playSound('sfx_fine', { volume: 0.6 });
+      this.say('fine', { station }); this.okRun = 0; return;
+    }
     if (after.ok > before.ok && before.fines > 0) {
       this.okRun += 1;
       if (this.okRun === 5) { this.say('recover'); this.okRun = 0; }
@@ -241,7 +427,7 @@ export class Shift extends Scene {
   /** 做对弹跳加碎屑，做错画面轻抖。丧气时和系统开了减少动态效果时都不给。 */
   juice(ok, x, y) {
     if (!sp.hasJuice(this.run.spirit)) return;
-    platform.playSound(ok ? 'ok' : 'bad');
+    platform.playSound(ok ? 'sfx_ok' : 'sfx_bad', { volume: ok ? 0.5 : 0.6 });
     if (ok) {
       for (let i = 0; i < 5; i++) this.fleck(x, y);
     } else if (!platform.reduceMotion() && this.registry.get('save')?.shake !== false) {
@@ -263,8 +449,12 @@ export class Shift extends Scene {
 
   update(_t, deltaMs) {
     const dt = Math.min(deltaMs, 50) / 1000;
-    this.room.update(dt, 150 * (this.station?.daySpeed ?? 1));
+    const belt = 150 * (this.station?.daySpeed ?? 1);
+    // 拣次品自己要用三排，别让闲置零件挤进来
+    this.room.update(dt, belt, this.station?.key === 'pick' ? [] : [0, 2]);
     this.updateForeman(dt);
+    this.updateMates(dt);
+    this.updateExec(dt);
     this.station?.update(dt);
   }
 }

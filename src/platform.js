@@ -51,6 +51,7 @@ export const platform = {
 
   /** 音频用 <audio> 播，同样不走 Phaser 的加载器。 */
   playSound(name, { volume = 0.7, loop = false } = {}) {
+    if (this._muted) return null;              // 设置里关掉音效就彻底不响
     const el = this._audio?.[name];
     if (!el) return null;
     try {
@@ -69,6 +70,12 @@ export const platform = {
   },
 
   /** 预挂 <audio> 元素。载不到的不挂，playSound 会安静地什么都不做。 */
+  /** 设置里的「音效和音乐」开关 */
+  setMuted(muted) {
+    this._muted = !!muted;
+    if (muted) Object.values(this._audio || {}).forEach((el) => { try { el.pause(); } catch { /* 无所谓 */ } });
+  },
+
   registerAudio(name, url) {
     this._audio ||= {};
     try {

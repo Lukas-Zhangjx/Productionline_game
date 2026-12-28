@@ -25,16 +25,20 @@ function drawMitt(g, flip) {
  * act() 让手朝工作区抬一下，做了动作才有反馈。
  */
 export function buildHands(scene) {
-  const base = L.h - 10;
+  const base = L.h;
 
   if (has(scene, 'hands')) {
-    const img = scene.add.image(0, 0, 'hands').setOrigin(0.5, 1).setDisplaySize(620, 440);
+    // 手腕搭在台沿上，指尖刚好够到最下面那排传送带。
+    // 再加一道落影，手才像是放在台子上而不是浮在画面前。
+    const shade = scene.add.graphics();
+    shade.fillStyle(C.shadow, 0.26).fillEllipse(L.w / 2, L.benchY + 26, 520, 70);
+    const img = scene.add.image(0, 0, 'hands').setOrigin(0.5, 1).setDisplaySize(560, 400);
     const c = scene.add.container(L.w / 2, base, [img]);
-    const box = scene.add.container(0, 0, [c]).setDepth(520);
+    const box = scene.add.container(0, 0, [shade, c]).setDepth(520);
     box.act = function () {
       scene.tweens.killTweensOf(c);
       c.y = base;
-      scene.tweens.add({ targets: c, y: base - 46, duration: 95, yoyo: true, ease: 'Quad.out' });
+      scene.tweens.add({ targets: c, y: base - 52, duration: 95, yoyo: true, ease: 'Quad.out' });
     };
     return box;
   }

@@ -50,7 +50,8 @@ export class Ending extends Scene {
   reason(event) {
     return {
       quit: '你自己不干了', bankrupt: '公司倒闭了', automated: '三个工位全换成了机器',
-      hungry: '连着三天没吃饭', bossAngry: '组长在身后时连错五个', contract: '合同到期'
+      hungry: '连着三天没吃饭', bossAngry: '组长在身后时连错五个',
+      fired: '领导在场的时候被抓到摸鱼', contract: '合同到期'
     }[event] || '';
   }
 

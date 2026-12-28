@@ -20,6 +20,12 @@ test('辞职分档和文案的四档对得上', () => {
   assert.equal(E.quitBand(yuan(100)), 3);
 });
 
+test('当场开除是即时事件，不走每日判定', () => {
+  // fired 由上工时领导在场触发，endingEvent 看不到它，这是故意的
+  assert.equal(E.endingEvent(mk()), null);
+  assert.ok(E.pickEnding('fired', mk(), [], () => 0).id === 'e_shaji');
+});
+
 test('事件按文档的顺序判定：破产 > 饿死 > 全自动化 > 干满', () => {
   assert.equal(E.endingEvent(mk({ company: -1 })), 'bankrupt');
   assert.equal(E.endingEvent(mk({ noMealDays: 3 })), 'hungry');
@@ -64,7 +70,7 @@ test('全解锁之后还能出结局，不会返回 null', () => {
   assert.ok(e && e.id);
 });
 
-test('22 个结局每一个都够得着', () => {
+test('23 个结局每一个都够得着', () => {
   const reach = new Set();
   const first = () => 0;
   // 四档辞职，每档轮流解锁
@@ -83,12 +89,13 @@ test('22 个结局每一个都够得着', () => {
     ['automated', { machines: 3, me: yuan(70), badTotal: 40 }],
     ['automated', { machines: 3, me: yuan(10), badTotal: 3 }],
     ['automated', { machines: 3, me: yuan(10), badTotal: 40 }],
-    ['hungry', { noMealDays: 3 }], ['bossAngry', {}], ['contract', { day: 10 }]
+    ['hungry', { noMealDays: 3 }], ['bossAngry', {}], ['contract', { day: 10 }],
+    ['fired', {}]
   ];
   for (const [ev, over] of cases) reach.add(E.pickEnding(ev, mk(over), [], first).id);
   const missing = ALL_ENDINGS.filter((e) => !reach.has(e.id)).map((e) => e.id);
   assert.deepEqual(missing, [], '没够着的结局：' + missing.join(', '));
-  assert.equal(reach.size, 22);
+  assert.equal(reach.size, 23);
 });
 
 test('离职证明把占位全填上，没有漏网的大括号', () => {

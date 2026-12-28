@@ -94,11 +94,11 @@ export class Label extends Station {
     this.settle(d <= TOL && !it.flipped);
   }
 
-  settle(ok) {
+  settle(ok, auto = false) {
     const it = this.cur;
     this.cur = null;
     it.dead = true;
-    this.report(ok, it.x, it.y);
+    this.report(ok, it.x, it.y, { auto });
     if (ok) { it.tag.x = it.x; it.tag.y = it.y; }
     const tag = it.tag;
     this.scene.tweens.add({
@@ -112,7 +112,7 @@ export class Label extends Station {
       this.spawn();
       this.nextAt = this.t + this.interval();
     } else if (this.cur && this.t >= this.nextAt) {
-      this.settle(false);                      // 没来得及贴
+      this.settle(false, true);                // 没来得及贴
     }
     this.items = this.items.filter((i) => !i.dead);
     if (this.spawned >= this.total && !this.cur && this.items.length === 0) this.finish();

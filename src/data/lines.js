@@ -50,7 +50,31 @@ export const BOSS_LINES = [
   { id: 'boss_rest_02', on: 'rest', when: {}, text: '今天盖饭有肉，在底下，得找。' },
 
   { id: 'boss_sleepy_01', on: 'sleepy', when: {}, text: '你眼睛闭着的？哦，睁着呢。' },
-  { id: 'boss_oversleep_01', on: 'oversleep', when: {}, text: '早啊，都中午了。' }
+  { id: 'boss_oversleep_01', on: 'oversleep', when: {}, text: '早啊，都中午了。' },
+
+  // 西装领导要来了，组长先慌
+  { id: 'boss_warn_01', on: 'bigBossWarn', when: {}, text: '领导下来了！都给我动起来！' },
+  { id: 'boss_warn_02', on: 'bigBossWarn', when: {}, text: '把烟掐了，把手机收了，笑一个。' },
+  { id: 'boss_warn_03', on: 'bigBossWarn', when: {}, text: '他问什么你都说挺好的。' },
+  { id: 'boss_gone_01', on: 'bigBossGone', when: {}, text: '走了走了，该干嘛干嘛。' },
+  { id: 'boss_gone_02', on: 'bigBossGone', when: {}, text: '刚才那个笑，我脸都僵了。' }
+];
+
+/** 西装领导自己说的 */
+export const EXEC_LINES = [
+  { id: 'exec_01', on: 'bigBossHere', text: '这条线，一天多少产值？' },
+  { id: 'exec_02', on: 'bigBossHere', text: '我看了报表，不太好看。' },
+  { id: 'exec_03', on: 'bigBossHere', text: '年轻人要能吃苦，我当年也是这么过来的。' },
+  { id: 'exec_fire', on: 'fired', text: '这位同志，你不用干了。' }
+];
+
+/** 同事路过时说的 */
+export const MATE_LINES = [
+  '哥们儿，这活干几天了？',
+  '我昨天梦见我辞职了，醒了还在这儿。',
+  '食堂今天盖饭有肉，我没抢着。',
+  '你别跟组长说，我刚才坐了十分钟。',
+  '干满这个月我就走，上个月也是这么说的。'
 ];
 
 /** 开场漫画 3 格：诚信哥说的，和主角心里想的 */

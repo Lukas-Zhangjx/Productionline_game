@@ -50,6 +50,7 @@ export class Settings extends Scene {
 
   toggle(r) {
     this.save[r.key] = !this.save[r.key];
+    if (r.key === 'sound') platform.setMuted(!this.save.sound);
     this.paint(r);
     platform.saveSave(this.save);
     this.registry.set('save', this.save);

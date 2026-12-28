@@ -96,7 +96,16 @@ export const CONFIG = {
   // 不翻倍的话完美玩第 1 天就换机器。现在依旧落在第 2、4、7 天。
   machinesAt: [yuan(2800), yuan(5600), yuan(9600)],
 
-  foreman: { gapSec: [14, 20], staySec: [2.5, 3.5], warnSec: 1, rate: 2 },
+  // gapSec 是他不在场的时间——他不是一直站在那儿，走掉再回来，出现才有压迫感
+  foreman: { gapSec: [11, 18], staySec: [2.5, 3.5], warnSec: 1, rate: 2 },
+
+  // 同事偶尔从背后走过去，有时搭句话。产线上只有你和组长的话像个空厂
+  mate: { gapSec: [8, 16], talkChance: 0.45 },
+
+  // 西装领导：来之前有预警，在场时停手超过 idleSec 当场开除
+  // idleSec 要比组长那条（fine.idleSec = 5 秒）短，但不能短到老实干活的人也被抓。
+  // 判定复用工位自己的 sinceAction，它已经分清了「该动手没动手」和「忍住不点」。
+  exec: { firstSec: [45, 80], gapSec: [70, 110], warnSec: 3.2, staySec: 7, idleSec: 3.5 },
 
   // 台词：两句之间至少隔 8 秒；冷却期间来了新的，只有奖罚这类重要的能插队。
   lines: { gapSec: 8, bubbleMs: 1500, important: ['bonus', 'fine', 'idleFine', 'perfectDay'] },
@@ -116,9 +125,11 @@ export const CONFIG = {
     topBar: 170,          // 顶部两本账占的高度
     horizon: 700,         // 墙和地的交界，组长踩在这条线上
     foremanY: 700,        // 组长的脚底（他在传送带后面走）
-    beltY: 880,           // 传送带中线
-    beltH: 150,
-    benchY: 1180,         // 近景工作台边缘，主角的手搭在这儿
+    beltY: 880,           // 中间那排传送带的中线，工位在这一排动手
+    beltH: 86,            // 单排的高度
+    lanes: [782, 880, 978],   // 三排。只有中间那排是你的活，上下两排一直在走
+    laneGap: 12,
+    benchY: 1120,         // 近景工作台边缘，主角的手搭在这儿
     zoneX: 390,           // 工作区中心（打螺丝、贴包装在这里动手）
     hintY: 1330,          // 底部手势提示
     tapPad: 1.2,          // 点击范围比图形大 20%

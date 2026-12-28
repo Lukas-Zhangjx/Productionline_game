@@ -69,7 +69,8 @@ export class Upgrade extends Scene {
     run.stage = 0;                     // 新线从第 1 关重来
     this.registry.set('run', run);
     this.registry.set('half', 0);
-    this.scene.start('Shift');
+    this.registry.set('guideHalf', 0);
+    this.scene.start('Guide');         // 新线新活，再给一次指引
   }
 
   update(_t, dt) { this.room.update(Math.min(dt, 50) / 1000, 150); }

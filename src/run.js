@@ -18,6 +18,7 @@ export function newRun() {
     pendingFreeBad: 0,
     food: null,
     seenLines: [],
-    seenStations: []        // 哪些工位已经见过了，决定要不要给练习的前 3 个
+    seenStations: [],       // 哪些工位已经见过了，决定要不要给练习的前 3 个
+    guided: []              // 已经给过指引的「线:零件种类数」，同一种不重复给
   };
 }

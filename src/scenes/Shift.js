@@ -13,6 +13,7 @@ import { buildWorkshop } from '../ui/Workshop.js';
 import { buildForeman } from '../ui/Foreman.js';
 import { buildHands } from '../ui/Hands.js';
 import { buildMate, buildExec } from '../ui/Mate.js';
+import { needGuide } from './Guide.js';
 import { EXEC_LINES, MATE_LINES } from '../data/lines.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
@@ -360,6 +361,14 @@ export class Shift extends Scene {
     this.station = null;
     this.hands?.restAll();
     this.run.stage = (this.run.stage || 0) + 1;     // 过了一关，下一关更难
+    // 这一关刚混进新零件的话，先告诉玩家它的「坏」长什么样再开工。
+    // 盯着一个网罩是不可能自己试出来「断了一根丝」是次品的。
+    if (this.index + 1 < this.queue.length && needGuide(this.run)) {
+      this.registry.set('led', this.led);
+      this.registry.set('run', this.run);
+      this.registry.set('guideHalf', this.half);
+      return this.scene.start('Guide');
+    }
     this.hint.setText('换下一个工位');
     this.time.delayedCall(CONFIG.switchSec * 1000, () => this.nextStation());
   }

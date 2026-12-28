@@ -13,6 +13,10 @@ export const IMAGES = [
   { key: 'face_soul', file: 'face_soul.png', w: 420, h: 420 },
   { key: 'face_asleep', file: 'face_asleep.png', w: 420, h: 420 },
 
+  { key: 'hand_open', file: 'hand_open.png', w: 200, h: 260 },
+  { key: 'hand_point', file: 'hand_point.png', w: 200, h: 260 },
+  { key: 'hand_grip', file: 'hand_grip.png', w: 200, h: 260 },
+
   { key: 'blade_good', file: 'blade_good.png', w: 180, h: 180 },
   { key: 'blade_bad', file: 'blade_bad.png', w: 180, h: 180 },
   { key: 'screw', file: 'screw.png', w: 240, h: 240 },
@@ -22,8 +26,11 @@ export const IMAGES = [
   { key: 'workshop', file: 'workshop.png', w: 780, h: 1210 }
 ];
 
-// 手也不走素材：手要能分指、能转腕、能跟着打螺丝的进度拧，
-// 一张静态贴图做不到这些，只能上下平移，一眼就假。
+// 手是「姿势用图、运动用引擎」：三张定格（张开 / 伸食指 / 握拳）由生成图提供，
+// 位移、旋转、跟着打螺丝的进度拧，全部由引擎做。
+// 一张图只会平移才假，三张图加变换就不假了，而且比代码画的好看。
+// 缺图时退回代码画的手（见 ui/Hands.js），游戏照样能玩。
+//
 // 诚信哥和开场漫画用代码画，不走素材。
 // 理由：Gemini 画带场景的格子会漂回半写实插画（喷枪渐变、一堆细节背景），
 // 和车间、传送带、工位那套扁平矢量对不上。同一套语言下代码画的反而更统一。

@@ -113,6 +113,7 @@ export class Intro extends Scene {
 
   go() {
     this.registry.set('half', 0);
-    this.scene.start('Shift');
+    this.registry.set('guideHalf', 0);
+    this.scene.start('Guide');     // 第一天先给指引，不然玩家不知道进去干嘛
   }
 }

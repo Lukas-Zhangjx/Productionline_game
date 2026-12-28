@@ -9,6 +9,7 @@ import { platform } from '../platform.js';
 import * as econ from '../rules/economy.js';
 import * as sp from '../rules/spirit.js';
 import * as E from '../rules/ending.js';
+import { needGuide } from './Guide.js';
 
 const L = CONFIG.layout;
 const yuan = (n) => `${toYuan(n)} 元`;
@@ -102,6 +103,8 @@ export class DayEnd extends Scene {
     this.after.easySec = 0;
     this.registry.set('run', this.after);
     this.registry.set('half', 0);
-    this.scene.start(this.gotMachine ? 'Upgrade' : 'Shift');
+    this.registry.set('guideHalf', 0);
+    if (this.gotMachine) return this.scene.start('Upgrade');
+    this.scene.start(needGuide(this.after) ? 'Guide' : 'Shift');
   }
 }

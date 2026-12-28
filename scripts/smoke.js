@@ -1,0 +1,208 @@
+// 自测驱动。不打进 game.js，构建时单独拷到 dist/。
+// 在页面里 import('./smoke.js') 之后用 window.T。
+//
+// 为什么要手动推帧：标签页/面板不可见时浏览器会把 requestAnimationFrame 节流到
+// 约 1 帧每秒（document.hidden 为 true 时），scene.time.delayedCall(500) 要等 33 秒才触发，
+// 靠 setTimeout 等场景切换只会等到超时。接管帧循环后，自测也不依赖墙上时间，
+// 一整天几秒钟就能跑完。
+//
+// 反过来说：这个驱动下截图可能截到渲染中间的一帧（画面缺东西），那是推帧的产物不是 bug。
+// 要看真实画面，让页面可见、别加载这个文件。
+const g = globalThis.__game;
+const c = g.canvas;
+const W = 780, H = 1380;
+
+const pos = (x, y) => {
+  const r = c.getBoundingClientRect();
+  return { clientX: r.left + (x / W) * r.width, clientY: r.top + (y / H) * r.height };
+};
+const fire = (type, x, y, buttons) =>
+  c.dispatchEvent(new MouseEvent(type, { ...pos(x, y), bubbles: true, button: 0, buttons }));
+
+g.loop.raf.stop();
+let clock = g.loop.time;
+
+export const T = {
+  move: (x, y) => fire('mousemove', x, y, 0),
+  down: (x, y) => { fire('mousemove', x, y, 0); fire('mousedown', x, y, 1); },
+  up: (x, y) => fire('mouseup', x, y, 0),
+  tap(x, y) { this.down(x, y); this.up(x, y); },
+  drag(x1, y1, x2, y2, steps = 6) {
+    this.down(x1, y1);
+    for (let i = 1; i <= steps; i++) fire('mousemove', x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, 1);
+    this.up(x2, y2);
+  },
+
+  tick(frames = 1, dtMs = 16.666) {
+    for (let i = 0; i < frames; i++) { clock += dtMs; g.loop.step(clock); }
+    return this.scene();
+  },
+  sec(s) { return this.tick(Math.round(s * 60)); },
+
+  /**
+   * 快进：推帧时把渲染关掉。
+   * 一整天要推六万帧，每帧都渲染的话一次 eval 根本跑不完（超时）。
+   * 游戏逻辑全部按 dt 走，不渲染不影响结果；要看画面时再 tick 几帧就回来了。
+   */
+  fast(fn) {
+    const r = g.renderer;
+    const real = r.render;
+    r.render = () => {};
+    try { return fn(); } finally { r.render = real; }
+  },
+
+  scene: () => g.scene.scenes.filter((s) => s.sys.settings.status === 5).map((s) => s.scene.key),
+  cur: () => g.scene.scenes.find((s) => s.sys.settings.status === 5),
+  run: () => g.registry.get('run'),
+  led: () => T.cur()?.led || g.registry.get('led'),
+
+  /** 读出当前场景里所有文字，用来断言画面上写了什么 */
+  texts() {
+    const out = [];
+    const walk = (o) => {
+      if (!o) return;
+      if (typeof o.text === 'string') out.push(o.text);
+      (o.list || []).forEach(walk);
+    };
+    T.cur()?.children.list.forEach(walk);
+    return out;
+  },
+
+  /**
+   * 按文字找按钮并点它。只认可点击的对象——
+   * 不然「睡觉还是加班？」这种说明文字会抢在真按钮前面被匹配到。
+   */
+  tapText(frag) {
+    const hit = [];
+    const walk = (o, parent) => {
+      if (!o) return;
+      if (typeof o.text === 'string' && o.text.includes(frag) && (parent || o).input) hit.push(parent || o);
+      (o.list || []).forEach((k) => walk(k, o));
+    };
+    T.cur()?.children.list.forEach((o) => walk(o, null));
+    if (!hit.length) throw new Error(`画面上没有可点的「${frag}」：${JSON.stringify(T.texts())}`);
+    const b = hit[0];
+    if (b.input.enabled === false) throw new Error(`「${frag}」按钮是灰的，点不了`);
+    T.tap(b.x, b.y);
+    return true;
+  },
+
+  /** 把当前工位玩完。accuracy 是想要的准确率，用来验证经济数值而不只是"能点"。 */
+  auto(maxFrames = 5000, accuracy = 1) {
+    const want = () => Math.random() < accuracy;
+    const from = T.scene()[0];
+    let n = 0;
+    while (n < maxFrames) {
+      const sc = T.cur();
+      if (!sc || T.scene()[0] !== from) break;
+      const st = sc.station;
+      if (!st || st.finished) { T.tick(1); n += 1; continue; }
+
+      if (st.key === 'pick') {
+        const bad = st.items.find((i) => !i.dead && i.bad && i.x > 90 && i.x < 700);
+        const good = st.items.find((i) => !i.dead && !i.bad && i.x > 90 && i.x < 700);
+        const it = want() ? bad : (good || bad);
+        if (it) T.tap(it.x, it.y);
+        T.tick(1); n += 1;
+      } else if (st.key === 'screw') {
+        // 一帧只做一个动作。之前在内层 while 里反复按下、还用上一帧的进度判松手，
+        // 结果把 95% 的目标准确率打成了 72%，经济数值全量歪。
+        if (st.cur) {
+          if (st.progress === 0) { st._wantOk = want(); T.down(390, 820); }
+          else if (st.progress > (st._wantOk ? 0.85 : 1.15)) T.up(390, 820);
+        }
+        T.tick(1); n += 1;
+      } else if (st.key === 'label') {
+        if (st.cur) {
+          const it = st.cur;
+          if (it.flipped) T.tap(it.tag.x, it.tag.y);
+          else T.drag(it.tag.x, it.tag.y, it.x + (want() ? 0 : 95), it.y, 3);
+        }
+        T.tick(1); n += 1;
+      } else if (st.key === 'dust') {
+        const it = st.items.find((i) => !i.dead);
+        if (it) T.tap(it.x, it.y);
+        T.tick(1); n += 1;
+      } else { T.tick(1); n += 1; }
+    }
+    return n;
+  },
+
+  /** 把一个半天的三个工位全做完 */
+  autoHalf(accuracy = 1) {
+    for (let i = 0; i < 4 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(150); }
+    return T.scene();
+  },
+
+  money: (n) => n / 8,
+
+  /**
+   * 跑完一整天，返回每一步的断言材料。
+   * opts: { lunch, accuracy, night }  night = 'overtime' | 'sleep'
+   * 分段跑：整天一次推完要 60 秒以上，会把 eval 卡超时。
+   */
+  startRun() {
+    T.tapText('开工'); T.tick(5);
+    for (let i = 0; i < 3; i++) { T.tap(390, 1000); T.tick(4); }
+    T.sec(1);
+    return T.scene();
+  },
+
+  step(accuracy = 1) {            // 把当前这个工位做完
+    T.fast(() => { T.auto(6000, accuracy); T.tick(150); });
+    T.tick(2);
+    return { scene: T.scene(), station: T.cur()?.station?.key, led: T.snap() };
+  },
+
+  /** 一天：三工位 -> 午饭 -> 三工位 -> 工资条 -> 晚上 -> 结算。返回落到哪个场景。 */
+  day({ accuracy = 1, lunch = '盖饭', night = '睡觉', dinner = '馒头' } = {}) {
+    return T.fast(() => {
+      for (let i = 0; i < 5 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(120); }
+      if (T.scene()[0] === 'Lunch') { T.tapText(lunch); T.tick(8); T.tapText('回车间'); T.tick(12); }
+      for (let i = 0; i < 5 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(120); }
+      if (T.scene()[0] === 'Payslip') { T.tapText('明天继续'); T.tick(12); }
+      if (T.scene()[0] === 'Night') {
+        if (night === '加班') { T.tapText('加班 30'); T.tick(20); T.auto(4000, accuracy); T.tick(120); }
+        else { T.tapText('睡觉'); T.tick(12); T.tapText(dinner); T.tick(8); T.tapText('睡觉'); T.tick(20); }
+      }
+      return T.scene()[0];
+    });
+  },
+
+  /** 一路打到结局，返回每天落到哪。名字别叫 run——那个是读状态的。 */
+  playToEnd(opts = {}, maxDays = 12) {
+    const log = [];
+    for (let d = 0; d < maxDays; d++) {
+      const at = T.day(opts);
+      log.push(`第${T.run().day}天 -> ${at}`);
+      if (at === 'Ending') break;
+      if (at !== 'DayEnd') break;
+      if (T.nextDay() === 'Ending') { log.push('-> Ending'); break; }
+    }
+    return log;
+  },
+
+  /** 从结算页走到下一天（可能经过新机器进厂） */
+  nextDay() {
+    if (T.scene()[0] !== 'DayEnd') return T.scene()[0];
+    return T.fast(() => {
+      const btn = T.texts().find((t) => /看结果|车间好像|^第 \d+ 天$/.test(t));
+      if (!btn) return T.scene()[0];
+      T.tapText(btn); T.tick(20);
+      if (T.scene()[0] === 'Upgrade') T.sec(4);
+      return T.scene()[0];
+    });
+  },
+
+  snap() {
+    const l = T.led();
+    if (!l) return null;
+    return {
+      ok: l.ok, bad: l.bad, 良率: l.ok + l.bad ? Math.round(l.ok / (l.ok + l.bad) * 100) : 0,
+      公司: l.companyDelta / 8, 你: l.meDelta / 8, 奖金: l.bonuses / 8, 罚款: l.fines / 8,
+      免扣剩: l.freeBadLeft
+    };
+  }
+};
+
+globalThis.T = T;

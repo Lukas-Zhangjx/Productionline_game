@@ -1,0 +1,19 @@
+{
+  "name": "productionline-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "再拧一颗就下班 —— 竖屏网页小游戏",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "simulate": "node scripts/simulate.js 500",
+    "sweep": "node scripts/simulate.js 500 --sweep",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/build.mjs && python3 -m http.server 8777 --directory dist",
+    "cap": "node scripts/simulate.js 500 --cap"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "phaser": "4.3.0"
+  }
+}

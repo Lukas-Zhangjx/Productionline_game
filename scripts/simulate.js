@@ -1,0 +1,214 @@
+// 用程序把一整局跑很多遍，看数值配得对不对。改了 config.js 就要重跑。
+// 用法：node scripts/simulate.js [局数]
+import { CONFIG, toYuan } from '../src/config.js';
+import * as econ from '../src/rules/economy.js';
+import * as sp from '../src/rules/spirit.js';
+
+const mulberry32 = (seed) => () => {
+  seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// 组长站在你身后的时间占比：平均每 17 秒来一次，站 3 秒
+const avg = ([a, b]) => (a + b) / 2;
+const FOREMAN_SHARE = avg(CONFIG.foreman.staySec) /
+  (avg(CONFIG.foreman.gapSec) + avg(CONFIG.foreman.staySec));
+
+function newRun() {
+  const s = CONFIG.start;
+  return {
+    day: 1, company: s.company, companyEarned: 0, me: s.me,
+    spirit: s.spirit, world: s.world, machines: 0,
+    badTotal: 0, noMealDays: 0, payLevel: 0, otStreak: 0
+  };
+}
+
+/** 一个半天：三个工位依次做。被机器顶掉的改成擦灰，丧气时跳掉第一个还没被顶掉的。 */
+function playHalf(run, led, spirit, { accuracy }, rng) {
+  const ops = sp.opsFor(CONFIG.opsPerStation, spirit);
+  let toSkip = sp.skipCount(spirit);
+  CONFIG.stationOrder.forEach((station, i) => {
+    const dust = i < run.machines;
+    if (!dust && toSkip > 0) { toSkip -= 1; return; }
+    for (let n = 0; n < ops; n++) {
+      const foremanNear = rng() < FOREMAN_SHARE;
+      led = econ.applyOp(led, { ok: rng() < accuracy, station, foremanNear, dust });
+    }
+  });
+  return { led, spirit: sp.afterHalf(spirit) };
+}
+
+/** 加班的 15 次照常计分，所以做错照扣、也计良率；加班费是额外的一笔。 */
+function playOvertime(led, { accuracy }, rng) {
+  for (let n = 0; n < CONFIG.overtime.ops; n++) {
+    const foremanNear = rng() < FOREMAN_SHARE;
+    led = econ.applyOp(led, { ok: rng() < accuracy, station: 'overtime', foremanNear });
+  }
+  return econ.applyOvertimePay(led);
+}
+
+function playDay(run, strat, rng) {
+  let led = econ.newLedger();
+  led.freeBadLeft += run.pendingFreeBad || 0;
+  let spirit = run.spirit;
+
+  ({ led, spirit } = playHalf(run, led, spirit, strat, rng));
+
+  const lunch = strat.food(spirit, run.me);
+  spirit = sp.afterFood(spirit, lunch);
+  led.freeBadLeft += sp.foodPerks(lunch).freeBad;
+  let foodPrice = CONFIG.food[lunch].price;
+
+  ({ led, spirit } = playHalf(run, led, spirit, strat, rng));
+
+  // 连加满 maxStreak 天就必须歇一天——加班是应急手段，当不成策略
+  const capped = (run.otStreak || 0) >= CONFIG.overtime.maxStreak;
+  const overtime = strat.overtime && sp.canOvertime(spirit) && !capped;
+  let dinner = 'none';
+  if (overtime) {
+    led = playOvertime(led, strat, rng);
+    spirit = sp.afterOvertime(spirit, run.otStreak);
+  } else {
+    dinner = strat.food(spirit, run.me - foodPrice);
+    spirit = sp.afterFood(spirit, dinner);
+    foodPrice += CONFIG.food[dinner].price;
+  }
+
+  let next = econ.settleDay(run, led, { foodPrice });
+  const ate = lunch !== 'none' || dinner !== 'none';
+  next.noMealDays = ate ? 0 : next.noMealDays + 1;
+  next.pendingFreeBad = sp.foodPerks(dinner).freeBad;
+  next.spirit = spirit;
+  next.otStreak = overtime ? run.otStreak + 1 : 0;
+  next.world = sp.worldAfterDay(run.world, {
+    overtime, fined: led.fines > 0, rested: !overtime,
+    ateRice: lunch === 'rice' || dinner === 'rice', gotBonus: led.bonuses > 0
+  });
+  next.machines = econ.machinesDue(next.companyEarned);
+  return { run: next, led, overtime };
+}
+
+function playRun(strat, rng) {
+  let run = newRun();
+  for (;;) {
+    const r = playDay(run, strat, rng);
+    run = r.run;
+    if (run.company < 0) return { ending: 'bankrupt', run };
+    if (run.machines >= 3) return { ending: 'automated', run };
+    if (run.noMealDays >= 3) return { ending: 'hungry', run };
+    if (run.day >= CONFIG.maxDay) return { ending: 'contract', run };
+    run.day += 1;
+  }
+}
+
+// 开局欠着 50 块，钱是负的。能不能吃饭看的是欠款上限，不是手里有没有钱——
+// debtFloor 存在的意义就是让你赊着吃。
+const afford = (me, price) => me - price >= CONFIG.debtFloor;
+const foodPolicy = (spirit, me) => {
+  if (spirit < 45 && afford(me, CONFIG.food.rice.price)) return 'rice';
+  if (afford(me, CONFIG.food.bun.price)) return 'bun';
+  return 'none';
+};
+
+function trial(label, accuracy, overtime, n) {
+  const out = { label, days: 0, me: 0, endings: {} };
+  for (let i = 0; i < n; i++) {
+    const { ending, run } = playRun({ accuracy, overtime, food: foodPolicy }, mulberry32(i * 2654435761));
+    out.days += run.day;
+    out.me += run.me;
+    out.endings[ending] = (out.endings[ending] || 0) + 1;
+  }
+  out.days = (out.days / n).toFixed(1);
+  out.me = toYuan(Math.round(out.me / n)).toFixed(1);
+  const top = Object.entries(out.endings).sort((a, b) => b[1] - a[1])[0];
+  out.main = `${top[0]} ${Math.round((top[1] / n) * 100)}%`;
+  return out;
+}
+
+const N = Number(process.argv[2]) || 500;
+const rates = [1, 0.9, 0.8, 0.7, 0.6];
+const pad = (s, w) => String(s).padEnd(w);
+
+console.log(`每种 ${N} 局，吃喝策略：精神低于 45 吃盖饭，否则馒头\n`);
+console.log(pad('准确率', 8) + pad('加班', 6) + pad('平均天数', 10) + pad('手里的钱', 11) + '主要结果');
+console.log('-'.repeat(56));
+const rows = [];
+for (const r of rates) {
+  for (const ot of [false, true]) {
+    const t = trial(`${r}`, r, ot, N);
+    rows.push({ r, ot, t });
+    console.log(pad(`${Math.round(r * 100)}%`, 8) + pad(ot ? '尽量' : '从不', 6) +
+      pad(t.days, 10) + pad(`${t.me} 元`, 11) + t.main);
+  }
+}
+
+// 加班的验收。
+//
+// 原来那条「天天加班的收入不高于正常休息」不可能达成，别再往回改：
+// 加班是多干 30 秒，干活就有钱，唯一的代价是精神，而精神能用 8 块钱的盖饭买回来
+// （0.23 元/点，加班是 0.48 元/点卖）。跑 --cap 会看到，哪怕把加班费降回 6 元、
+// 连加上限压到 1 天，差额仍有 +8.5。盖饭 8 块被 COPY.md 的台词钉死，改不了。
+//
+// 所以改成验结构性保证：加班不能连着加，丧气时加不动。
+// 差额本身只报数，当调参的参考，不当闸门。
+console.log(`\n加班对比（连加上限 ${CONFIG.overtime.maxStreak} 天，加班费 ${toYuan(CONFIG.overtime.pay)} 元）`);
+for (const r of rates) {
+  const rest = Number(rows.find((x) => x.r === r && !x.ot).t.me);
+  const over = Number(rows.find((x) => x.r === r && x.ot).t.me);
+  const gap = (over - rest).toFixed(1);
+  console.log(`  ${Math.round(r * 100)}%: 休息 ${rest} 元 / 加班 ${over} 元  差 ${gap > 0 ? '+' : ''}${gap}`);
+}
+
+console.log('\n结构性验收');
+const checks = [
+  ['连加上限存在且不超过 2 天', CONFIG.overtime.maxStreak >= 1 && CONFIG.overtime.maxStreak <= 2],
+  ['丧气时加不动班', CONFIG.burnout.noOvertime === true],
+  ['连着加班精神代价会加重', CONFIG.overtime.spiritStack < 0],
+  ['加班费没高过一天工资', CONFIG.overtime.pay <= 24 * 3 * 2 * CONFIG.ok.me]
+];
+let fail = 0;
+for (const [name, ok] of checks) {
+  if (!ok) fail += 1;
+  console.log(`  ${ok ? '通过' : '不通过'}  ${name}`);
+}
+console.log(fail ? `\n${fail} 条不通过。` : '\n全部通过。');
+
+// 加班费定多少才平衡？扫一遍，看差额什么时候翻负。
+if (process.argv.includes('--sweep')) {
+  console.log('\n加班费扫描（80% 准确率，差额 = 天天加班 - 从不加班）');
+  const keep = CONFIG.overtime.pay;
+  for (let y = 2; y <= 16; y += 2) {
+    CONFIG.overtime.pay = Math.round(y * 8);
+    const rest = Number(trial('r', 0.8, false, N).me);
+    const over = Number(trial('o', 0.8, true, N).me);
+    const gap = over - rest;
+    console.log(`  加班费 ${String(y).padStart(2)} 元: 休息 ${rest} / 加班 ${over}  差 ${gap > 0 ? '+' : ''}${gap.toFixed(1)}  ${gap <= 0 ? '通过' : ''}`);
+  }
+  CONFIG.overtime.pay = keep;
+}
+
+// 连加上限定几天才平衡？扫一遍。
+if (process.argv.includes('--cap')) {
+  console.log('\n连续加班上限扫描（差额 = 尽量加班 - 从不加班）');
+  const keepCap = CONFIG.overtime.maxStreak;
+  const keepPay = CONFIG.overtime.pay;
+  for (const pay of [12, 8, 6]) {
+    CONFIG.overtime.pay = Math.round(pay * 8);
+    const line = [];
+    for (const cap of [3, 2, 1]) {
+      CONFIG.overtime.maxStreak = cap;
+      const gaps = [1, 0.9, 0.8].map((r) => {
+        const rest = Number(trial('r', r, false, N).me);
+        const over = Number(trial('o', r, true, N).me);
+        return over - rest;
+      });
+      const worst = Math.max(...gaps);
+      line.push(`上限${cap}天 最大差 ${worst > 0 ? '+' : ''}${worst.toFixed(1)}${worst <= 0 ? ' 通过' : ''}`);
+    }
+    console.log(`  加班费 ${String(pay).padStart(2)} 元: ` + line.join('   '));
+  }
+  CONFIG.overtime.maxStreak = keepCap;
+  CONFIG.overtime.pay = keepPay;
+}

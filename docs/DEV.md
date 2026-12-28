@@ -347,6 +347,28 @@ wordWrap: { width: W, callback: cjkWrap(W) }
 
 它按实际像素宽度逐字断行，顺便把标点挤到行尾，不让行首出现「，。」。
 
+## 容器按钮的命中区要自己摆正
+
+**`container.setSize(w, h).setInteractive()` 的命中区是错位的。** Phaser 给容器配的默认命中区是
+`Rectangle(0, 0, w, h)`，左上角压在容器原点上；而按钮是以原点为中心画的（`fillRoundedRect(-w/2, -h/2, …)`），
+于是真正能点的只有按钮右下那一块，**看着是按钮的左半边和上半边全是死的，右边一片空白反倒能点**。
+
+这种 bug 不会报错，只会让人以为游戏卡住了，在竖屏单手操作里尤其要命。所以 `src/ui/Button.js`
+显式传命中区和判定函数：
+
+```js
+box.setSize(w, h).setInteractive({
+  hitArea: { x: -w / 2, y: -h / 2, width: w, height: h },
+  hitAreaCallback: inBox,
+  useHandCursor: true
+});
+```
+
+不用 `Phaser.Geom.Rectangle.Contains` 是为了不把 `Geom` 整个命名空间拉进包里，自己写的 `inBox`
+四个比较就够，还能在 `tests/ui.test.js` 里直接测——那个测试就是防止这条被改回去的。
+
+**新加可点的东西一律走 `makeButton`。** 自己再写一遍 `setInteractive` 就会再踩一次。
+
 ## 测试与发布
 
 每次合并前：

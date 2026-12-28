@@ -6,6 +6,10 @@
 
 export const IMAGES = [
   { key: 'foreman', file: 'foreman.png', w: 420, h: 560 },
+  { key: 'exec', file: 'exec.png', w: 300, h: 420 },
+  { key: 'mate_a', file: 'mate_a.png', w: 240, h: 330 },
+  { key: 'mate_b', file: 'mate_b.png', w: 240, h: 330 },
+  { key: 'mate_c', file: 'mate_c.png', w: 240, h: 330 },
 
   { key: 'face_bright', file: 'face_bright.png', w: 420, h: 420 },
   { key: 'face_fakeSmile', file: 'face_fakesmile.png', w: 420, h: 420 },

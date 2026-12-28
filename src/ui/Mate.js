@@ -3,6 +3,7 @@
 // 为什么同事重要：产线上只有你和组长的话，像个空厂。有人从背后走过去、
 // 偶尔搭句话，才像在上班。
 import { C } from './palette.js';
+import { has } from '../assets.js';
 
 const HEAD = 62;
 
@@ -14,6 +15,13 @@ const MATES = [
 ];
 
 export function buildMate(scene, kind = 0) {
+  const key = ['mate_a', 'mate_b', 'mate_c'][kind % 3];
+  if (has(scene, key)) {
+    const img = scene.add.image(0, 0, key).setOrigin(0.5, 1).setDisplaySize(176, 242);
+    const sh = scene.add.graphics();
+    sh.fillStyle(C.shadow, 0.22).fillEllipse(0, 0, 108, 20);
+    return scene.add.container(0, 0, [sh, img]);
+  }
   const m = MATES[kind % MATES.length];
   const g = scene.add.graphics();
   const line = (w = 6) => g.lineStyle(w, C.ink, 1);
@@ -61,6 +69,12 @@ export function buildMate(scene, kind = 0) {
  * 一眼就知道来的不是同一个级别的人。
  */
 export function buildExec(scene) {
+  if (has(scene, 'exec')) {
+    const img = scene.add.image(0, 0, 'exec').setOrigin(0.5, 1).setDisplaySize(208, 291);
+    const sh = scene.add.graphics();
+    sh.fillStyle(C.shadow, 0.26).fillEllipse(0, 0, 116, 22);
+    return scene.add.container(0, 0, [sh, img]);
+  }
   const g = scene.add.graphics();
   const line = (w = 7) => g.lineStyle(w, C.ink, 1);
   const H = 76;

@@ -1,6 +1,7 @@
 # 素材清单
 
-**当前进度：9 / 17 张就位**（`foreman` `hands` `blade_good` `blade_bad` 和五张表情）。
+**当前进度：19 / 21 张就位**。还缺 `workshop`（车间背景）和 `agent`（诚信哥），
+这两张都由代码画顶着，而且代码画的反而更统一，见文件末尾那节。
 缺的那些游戏会自动用代码画的图形顶上，所以可以一张一张补。
 
 
@@ -32,9 +33,34 @@ skin #f0c9a0, cloth blue #4f7fa8, cardboard #b07f4a.
 
 | 文件名 | 尺寸 | 内容 | 追加提示词 |
 | --- | --- | --- | --- |
-| `foreman.png` | 420 × 560 | 组长：膘肥体壮的中年男人，大头，土黄工装，松垮的皮带，腋下夹记录板，眉毛往下压，咧嘴笑，站姿正面偏侧 | `A chubby middle-aged factory floor supervisor, huge round head, small body, mustard-yellow work uniform, loose leather belt, clipboard tucked under one arm, heavy lowered eyebrows, wide grin, standing three-quarter view, full body including feet` |
+| `foreman.png` | 420 × 560 | 组长：秃头戴一顶小帽，两撇细胡子，大肚子，芥末黄背带工装，脖子上挂哨子，两手叉腰。**轮廓要圆要宽**，远远一眼就认得出是他 | `A short fat bald factory foreman with a tiny cap perched on his head, thin curled mustache, huge round belly, mustard-yellow overalls, a whistle on a cord around his neck, both hands on his hips, flat 2D cartoon, thick outlines, standing front view, full body including feet` |
+| `exec.png` | 300 × 420 | 西装领导：深蓝西装、红领带、公文包，身板又高又瘦。**轮廓要和组长相反**（组长圆胖矮，他瘦高），不用画凶，礼貌闭嘴微笑就行 | `A tall slim company executive in a navy business suit with a red tie, holding a briefcase, neat short hair, polite closed-mouth smile, flat 2D cartoon, thick outlines, standing front view, full body including shoes` |
+| `mate_a.png` `mate_b.png` `mate_c.png` | 各 240 × 330 | 三个同事，统一的蓝色工衣：马尾女工拿记录板 / 白头发男工耳朵上夹铅笔 / 胖男工戴耳机。**一张图里排三个人再切开** | `Three factory workers standing side by side with clear gaps between them, all wearing the same blue work shirt: a woman with a ponytail holding a clipboard, a grey-haired man with a pencil behind his ear, a chubby man wearing headphones. Flat 2D cartoon, thick outlines, front view, full body, plain white background` |
 | `agent.png` | 420 × 560 | 诚信哥：黑中介。墨镜、大金链、花衬衫、一颗金牙、腋下夹皮包。**要多可疑有多可疑，嘴上要多热情有多热情** | `A sleazy but cheerful job broker, huge round head, dark sunglasses, thick gold chain necklace, loud floral shirt, one gold tooth showing in a big friendly grin, leather pouch under his arm, standing three-quarter view, full body` |
-| `hand.png` | 220 × 260 | 主角的一只手（右手），圆手套状，蓝色袖口。**只出一只，代码会镜像出另一只** | `A single cartoon worker hand seen from behind, rounded mitten-like glove, blue sleeve cuff with a lighter band, fingers not separated, palm facing away, viewed from the wrist up` |
+
+三个同事是一张图切出来的，用：
+
+```bash
+python3 scripts/asset-split.py ~/Downloads/Gemini_xxx.png 240 330 mate_a mate_b mate_c
+```
+
+**生成人物的两条经验**（都是实际撞上的）：
+
+- 一次对话里出过错，后面再怎么改提示词都会继续出错。**换一个新对话重开**，别在原对话里纠缠。
+- 带"凶"「menacing」「冷笑」这类词会被拒。西装领导改成中性的 `polite closed-mouth smile` 就过了——
+  反正"吓人"是靠他出现的时机和开除规则做出来的，不靠那张脸。
+
+## 手（三张定格）
+
+| 文件名 | 尺寸 | 内容 | 追加提示词 |
+| --- | --- | --- | --- |
+| `hand_open.png` | 200 × 260 | 五指张开的手背，蓝袖口 | `A single cartoon worker hand seen from the back, fingers spread open, blue sleeve cuff, flat 2D cartoon, thick outlines` |
+| `hand_point.png` | 200 × 260 | 伸食指，其余握起 | `A single cartoon worker hand seen from the back, index finger pointing forward, other fingers curled, blue sleeve cuff, flat 2D cartoon, thick outlines` |
+| `hand_grip.png` | 200 × 260 | 握拳（拧螺丝用） | `A single cartoon worker hand seen from the back, closed into a grip as if turning a screwdriver, blue sleeve cuff, flat 2D cartoon, thick outlines` |
+
+**只出一只右手，代码会镜像出另一只。** 位移、旋转、跟着拧螺丝的进度转，全部由引擎做——
+一张图只平移看着就是假的，三张定格加引擎变换就不假了。前臂是每帧现画的，
+所以手怎么动都不会和画面断开。
 
 ## 主角表情（五张，同一张脸不同表情）
 

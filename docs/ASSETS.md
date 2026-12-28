@@ -1,0 +1,132 @@
+# 素材清单
+
+**当前进度：9 / 17 张就位**（`foreman` `hands` `blade_good` `blade_bad` 和五张表情）。
+缺的那些游戏会自动用代码画的图形顶上，所以可以一张一张补。
+
+
+把文件按下面的名字放进 `assets/`，**丢进去就生效，不用改代码**。缺哪张就用代码画的图形顶上，游戏照常能玩，所以可以一张一张来，不用等齐。
+
+规格里的尺寸是设计尺寸（整屏 780 × 1380）下的像素。**出图请按 2 倍出**（表里写 420×560 就出 840×1120），缩下去更干净。
+
+## 统一画风
+
+画风参考《沙威玛传奇》那类休闲手游：**大头身比例、扁平色块、粗黑描边、点点眼**。不要写实，不要渐变，不要赛璐璐高光。
+
+粘给 Gemini 的风格前缀（每张图都带上）：
+
+```
+Flat 2D casual mobile game art, chibi proportions with oversized head,
+bold uniform dark outline (6-8px at 2x), flat color fills with no gradients
+and no cel-shading highlights, simple dot eyes, friendly readable silhouette.
+Transparent background (PNG with alpha). No text, no watermark, no border.
+Palette: deep industrial green #2e413a / #3c5349, concrete #6d6254,
+hazard yellow #c9a227, warning orange-red #e4572e, warm highlight #f2b134,
+skin #f0c9a0, cloth blue #4f7fa8, cardboard #b07f4a.
+```
+
+题材背景：中国南方一家便宜的风扇厂车间，夏天，闷热，讽刺喜剧基调。**不要出现任何文字。**
+
+---
+
+## 人物
+
+| 文件名 | 尺寸 | 内容 | 追加提示词 |
+| --- | --- | --- | --- |
+| `foreman.png` | 420 × 560 | 组长：膘肥体壮的中年男人，大头，土黄工装，松垮的皮带，腋下夹记录板，眉毛往下压，咧嘴笑，站姿正面偏侧 | `A chubby middle-aged factory floor supervisor, huge round head, small body, mustard-yellow work uniform, loose leather belt, clipboard tucked under one arm, heavy lowered eyebrows, wide grin, standing three-quarter view, full body including feet` |
+| `agent.png` | 420 × 560 | 诚信哥：黑中介。墨镜、大金链、花衬衫、一颗金牙、腋下夹皮包。**要多可疑有多可疑，嘴上要多热情有多热情** | `A sleazy but cheerful job broker, huge round head, dark sunglasses, thick gold chain necklace, loud floral shirt, one gold tooth showing in a big friendly grin, leather pouch under his arm, standing three-quarter view, full body` |
+| `hand.png` | 220 × 260 | 主角的一只手（右手），圆手套状，蓝色袖口。**只出一只，代码会镜像出另一只** | `A single cartoon worker hand seen from behind, rounded mitten-like glove, blue sleeve cuff with a lighter band, fingers not separated, palm facing away, viewed from the wrist up` |
+
+## 主角表情（五张，同一张脸不同表情）
+
+一律 420 × 420，**只要头，不要身子**，正面，大头。五张的五官位置要一致，只换表情。
+
+| 文件名 | 表情 | 追加提示词 |
+| --- | --- | --- |
+| `face_bright.png` | 两眼放光，嘴角上扬 | `bright sparkling eyes, wide happy smile, cheerful` |
+| `face_fakesmile.png` | 标准营业假笑 | `flat straight-line mouth, blank polite eyes, forced neutral expression` |
+| `face_tired.png` | 黑眼圈，目光呆滞 | `heavy dark circles under the eyes, drooping half-closed eyes, slack frowning mouth` |
+| `face_soul.png` | 灵魂从嘴里飘出来 | `mouth hanging open with a small translucent white ghost-wisp floating out of it, blank dead eyes drawn as simple curved lines` |
+| `face_asleep.png` | 站着睡着了 | `both eyes closed as simple curved lines, mouth a small round o, a sleep bubble at one nostril` |
+
+主角设定：刚满 18 岁，没考上大学，老实，慢半拍。短黑发，蓝色工服。
+
+## 零件
+
+| 文件名 | 尺寸 | 内容 | 追加提示词 |
+| --- | --- | --- | --- |
+| `blade_good.png` | 180 × 180 | 合格的三叶风扇叶片，正面俯视，浅米白 | `A top-down circular three-blade fan rotor, clean and intact, pale cream plastic, small hub in the center` |
+| `blade_bad.png` | 180 × 180 | 次品：**缺一片叶子 + 边上一道豁口 + 一条红裂纹**，颜色发暗 | `A top-down circular three-blade fan rotor that is visibly defective: one blade missing, a jagged chunk broken out of the rim, a red crack line, dull dirty plastic` |
+| `screw.png` | 240 × 240 | 风扇机头的螺丝孔，正面俯视，中间一字槽 | `A top-down view of a fan motor hub with a single large flat-head screw in the center, metal ring around it` |
+| `carton.png` | 320 × 320 | 待贴标签的纸箱，正面，封箱胶带 | `A cardboard shipping box seen from the front, packing tape across the middle, blank area in the center where a label goes` |
+| `label.png` | 220 × 140 | 白色物流标签，有条纹和一角色块，**一头要明显不对称**（倒着贴看得出来） | `A white shipping label sticker, two horizontal grey text-lines, a solid orange-red color bar in one corner only so the orientation is obvious, slight paper shadow` |
+
+**`blade_good` 和 `blade_bad` 必须一眼能分出来**，整个拣次品玩法就靠这一眼。不要只靠颜色深浅，要靠轮廓。
+
+## 场景
+
+| 文件名 | 尺寸 | 内容 | 追加提示词 |
+| --- | --- | --- | --- |
+| `workshop.png` | 780 × 1210 | 车间背景（不含传送带和人物，那些是代码画的）。上部墙面带通风口和吊灯，中间地平线，下部水泥地。**墙边堆着印有风扇图案的纸箱** | `A cheap fan factory interior background, flat 2D cartoon, deep industrial green walls with horizontal panel lines, two metal louvered vents, three hanging cone lamps casting warm light pools, concrete floor with perspective seam lines, stacks of cardboard boxes against the wall with a fan icon printed on each box, empty in the middle and lower area, no people, no conveyor belt` |
+
+全厂最大的笑话是：生产风扇的车间，热得没有风扇。**所以画面里不能出现任何在转的风扇，风扇全都封在箱子里。**
+
+## 开场漫画（三格）
+
+一律 660 × 560。诚信哥忽悠主角进厂。
+
+| 文件名 | 内容 | 追加提示词 |
+| --- | --- | --- |
+| `intro_1.png` | 诚信哥搭着主角肩膀，热情地比划 | `The sleazy cheerful job broker with his arm around a skinny shy teenage boy, gesturing enthusiastically, outside a bus station` |
+| `intro_2.png` | 两人站在工厂门口，主角抬头看 | `The broker pointing proudly at a shabby factory gate, the teenage boy looking up at it uncertainly, hot summer sunlight` |
+| `intro_3.png` | 诚信哥伸手要钱，主角掏口袋 | `The broker holding out an open palm for money with a huge grin, the teenage boy reaching into his empty pocket, looking down` |
+
+---
+
+## 声音
+
+放进同一个 `assets/`。**总包要小于 10 MB**（小红书限制），音乐压到 96 kbps 单声道就够。
+
+| 文件名 | 时长 | 内容 |
+| --- | --- | --- |
+| `bgm_shift.mp3` | 60–90 秒，**要能无缝循环** | 上工时的背景乐。机械、重复、略带滑稽的律动，像流水线在走。不要激昂，不要煽情——这游戏的心酸藏在数字里，音乐只管撑节奏 |
+| `sfx_ok.wav` | < 0.3 秒 | 做对：短促、清脆、有弹性的"咔哒" |
+| `sfx_bad.wav` | < 0.4 秒 | 做错：闷的、泄气的"噗"，不要刺耳 |
+| `sfx_bonus.wav` | < 0.8 秒 | 发奖金：小小的上行音阶，要廉价感，像老式电子表 |
+| `sfx_fine.wav` | < 0.6 秒 | 罚款：下行两个音，收银机式的"叮—咚" |
+
+给 Gemini 的音乐提示词：
+
+```
+A 75-second seamless loop of light comedic background music for a factory
+assembly-line mobile game. Mechanical, repetitive, slightly absurd groove at
+about 110 BPM. Plucked bass, woodblock and light percussion suggesting
+machinery. Keep it understated and loopable — not triumphant, not emotional,
+not cinematic. Mono, no vocals.
+```
+
+---
+
+## 怎么生成（已经验证过的流程）
+
+在 Gemini 网页版里生成，下载，然后本地处理。Gemini 会老老实实出透明底的 PNG，但单张 1728×2304、6 MB 以上，必须处理过才能用——不然光素材就撑爆小红书的 10 MB 包体。
+
+```bash
+# 单张：裁掉空白 -> 缩到 2 倍目标尺寸 -> 量化到 64 色
+python3 scripts/asset-prep.py ~/Downloads/Gemini_Generated_Image_xxx.png foreman 420 560
+
+# 横排多格的图（比如五个表情一张出）：按 alpha 的空隙自动切开
+python3 scripts/asset-split.py ~/Downloads/Gemini_xxx.png 420 420 \
+  face_bright face_fakesmile face_tired face_soul face_asleep
+```
+
+处理后一张大约 11–60 KB，17 张加起来不到 1 MB。
+
+**能一张出多格就别分开出**：同一次生成里的几个对象画风一致，分几次出会明显对不上。五个表情、两片扇叶都是这么做的。切片按 alpha 的空隙找，不是等分——Gemini 排的间距并不均匀，等分会把边缘切掉。
+
+## 放好之后怎么验
+
+```bash
+npm run serve
+```
+
+控制台会打印 `[素材] N/17 张就位，缺的那些用代码画的图形顶上`。数字对得上就说明载进去了。

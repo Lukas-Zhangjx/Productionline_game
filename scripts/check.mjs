@@ -52,7 +52,27 @@ const keys = [...lines.matchAll(/on: '([^']+)'/g)].map((m) => m[1]);
   if (!new RegExp(`['"\`]${k}['"\`]`).test(allSrc.replace(lines, ''))) note('台词没人触发', k);
 });
 
-// 6. 文件行数：规范是 300
+// 6. 用了却没导入的共享符号。
+//    拆文件时最容易漏这个：node --check 和构建都不报（它们不做作用域分析），
+//    只有运行到那一行才炸。已经被咬过两次——flashAlarm 用的 C、say 用的 lines。
+const SHARED = ['CONFIG', 'C', 'FONT', 'HEX', 'toYuan', 'showBubble', 'platform',
+  'BOSS_LINES', 'EXEC_LINES', 'MATE_LINES', 'STATION_NAMES', 'cjkWrap', 'makeButton',
+  'has', 'lines', 'econ', 'sp'];
+const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+srcFiles.forEach((f) => {
+  const t = stripComments(read(f));
+  const head = t.split('\n').filter((l) => l.startsWith('import ')).join('\n');
+  SHARED.forEach((n) => {
+    const used = new RegExp(`(?<![.\\w'"\`])${n}\\s*[.([]`).test(t.replace(head, ''));
+    const imported = new RegExp(`\\b${n}\\b`).test(head);
+    const declared = new RegExp(`(const|let|function|class)\\s+${n}\\b`).test(t)
+      // 同名的函数参数也算声明过（rules/lines.js 的 pickLine(lines, ...) 就是）
+      || new RegExp(`\\(([^)]*\\b${n}\\b[^)]*)\\)\\s*(=>|\\{)`).test(t);
+    if (used && !imported && !declared) note('用了没导入', `${f} -> ${n}`);
+  });
+});
+
+// 7. 文件行数：规范是 300
 srcFiles.forEach((f) => {
   const n = read(f).split('\n').length;
   if (n > 300) note('文件过长', `${f} ${n} 行`);

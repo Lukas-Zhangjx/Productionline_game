@@ -16,6 +16,7 @@ import { Screw } from '../stations/Screw.js';
 import { Label } from '../stations/Label.js';
 import { Dust } from '../stations/Dust.js';
 import { cast } from './ShiftCast.js';
+import { execCast } from './ShiftExec.js';
 
 const MAKERS = { pick: Pick, screw: Screw, label: Label, dust: Dust };
 
@@ -263,4 +264,4 @@ export class Shift extends Scene {
 }
 
 // 车间里的人单独一个文件，混进来；理由见 ShiftCast.js 开头。
-Object.assign(Shift.prototype, cast);
+Object.assign(Shift.prototype, cast, execCast);

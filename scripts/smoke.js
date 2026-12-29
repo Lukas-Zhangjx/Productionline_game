@@ -192,7 +192,8 @@ export const T = {
       if (T.scene()[0] === 'Payslip') { T.tapText('明天继续'); T.tick(12); }
       if (T.scene()[0] === 'Night') {
         if (night === '加班') { T.tapText('加班 30'); T.tick(20); T.auto(4000, accuracy); T.tick(120); }
-        else { T.tapText('睡觉'); T.tick(12); T.tapText(dinner); T.tick(8); T.tapText('睡觉'); T.tick(20); }
+        // 选睡觉之后组长要先说一句（1.5 秒）才切场景，等够了再点下一个
+        else { T.tapText('睡觉'); T.tick(110); T.tapText(dinner); T.tick(10); T.tapText('睡觉'); T.tick(24); }
       }
       return T.scene()[0];
     });

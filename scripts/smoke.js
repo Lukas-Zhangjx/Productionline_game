@@ -11,6 +11,7 @@
 const g = globalThis.__game;
 const c = g.canvas;
 const W = 780, H = 1380;
+const CONF = { w: W, h: H };
 
 const pos = (x, y) => {
   const r = c.getBoundingClientRect();
@@ -192,6 +193,66 @@ export const T = {
       if (T.scene()[0] === 'Upgrade') T.sec(4);
       return T.scene()[0];
     });
+  },
+
+  /**
+   * 画面自检：这一屏是贴图撑起来的，还是一堆代码画的色块？
+   *
+   * 为什么要有：人物换成立绘之后，背景还是第一期的矩形，两套东西摆一起
+   * 特别廉价——而这种事不会报错、测试也不会红，只能靠人一屏屏看。
+   * 看漏了就等着被骂「太简陋」。所以把它变成能跑的检查。
+   *
+   * 判定「有背景」：存在一张铺满至少 60% 画面的贴图。
+   */
+  audit() {
+    const sc = T.cur();
+    if (!sc) return null;
+    const W = CONF.w, H = CONF.h;
+    const imgs = [], gfx = [];
+    const walk = (o) => {
+      if (!o) return;
+      const t = o.type;
+      if (t === 'Image' || t === 'Sprite') imgs.push(o);
+      else if (t === 'Graphics') gfx.push(o);
+      (o.list || []).forEach(walk);
+    };
+    sc.children.list.forEach(walk);
+    const covers = imgs.filter((i) => {
+      const b = i.getBounds ? i.getBounds() : null;
+      return b && b.width * b.height > W * H * 0.6;
+    });
+    return {
+      scene: sc.scene.key,
+      贴图: imgs.length,
+      代码图形: gfx.length,
+      有背景图: covers.length > 0,
+      用到的贴图: [...new Set(imgs.map((i) => i.texture && i.texture.key))].filter(Boolean)
+    };
+  },
+
+  /** 把能到的每一屏走一遍，各自自检一次。简陋的屏会被列出来。 */
+  auditAll() {
+    const out = [];
+    const log = () => { const a = T.audit(); if (a && !out.some((x) => x.scene === a.scene)) out.push(a); };
+    log();
+    T.tapText('称号墙'); T.tick(30); log(); T.tapText('返回'); T.tick(30);
+    T.tapText('设置'); T.tick(30); log(); T.tapText('返回'); T.tick(30);
+    T.tapText('开始游戏'); T.tick(40); log();                     // Intro
+    T.fast(() => {
+      for (let i = 0; i < 60 && T.scene()[0] !== 'Payslip'; i++) {
+        const k = T.scene()[0];
+        log();
+        if (k === 'Shift') { T.auto(6000, 1); T.tick(150); }
+        else if (k === 'Lunch') { T.tapText('馒头'); T.tick(10); T.tapText('回车间'); T.tick(14); }
+        else { T.tap(390, 1180); T.tick(30); }
+      }
+      log();
+      T.tapText('明天继续'); T.tick(20); log();                   // Night
+      T.tapText('睡觉'); T.tick(14); log();                       // Lunch(晚饭)
+      T.tapText('馒头'); T.tick(10); T.tapText('睡觉'); T.tick(24);
+      log();                                                      // DayEnd
+    });
+    return { 每屏: out, 还没有背景图的: out.filter((a) => !a.有背景图).map((a) => a.scene) };
   },
 
   snap() {

@@ -12,6 +12,7 @@ import { showBubble } from '../ui/Bubble.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
 import { Label } from '../stations/Label.js';
+import { backdrop } from '../ui/sprite.js';
 
 const MAKERS = { pick: Pick, screw: Screw, label: Label };
 
@@ -21,6 +22,7 @@ export class Overtime extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.55);
     this.run = this.registry.get('run');
     this.led = this.registry.get('led') || econ.newLedger();
 

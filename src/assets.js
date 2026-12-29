@@ -29,7 +29,16 @@ export const IMAGES = [
   { key: 'carton', file: 'carton.png', w: 320, h: 320 },
   { key: 'label', file: 'label.png', w: 220, h: 140 },
 
-  { key: 'workshop', file: 'workshop.png', w: 780, h: 1210 }
+  { key: 'workshop', file: 'workshop.png', w: 780, h: 1210 },
+  { key: 'canteen', file: 'canteen.png', w: 780, h: 900 },
+  { key: 'dorm', file: 'dorm.png', w: 780, h: 900 },
+  { key: 'scene_bus', file: 'scene_bus.png', w: 660, h: 420 },
+  { key: 'scene_gate', file: 'scene_gate.png', w: 660, h: 420 },
+
+  { key: 'food_none', file: 'food_none.png', w: 150, h: 150 },
+  { key: 'food_bun', file: 'food_bun.png', w: 150, h: 150 },
+  { key: 'food_rice', file: 'food_rice.png', w: 150, h: 150 },
+  { key: 'food_drink', file: 'food_drink.png', w: 150, h: 150 }
 ];
 
 // 手是「姿势用图、运动用引擎」：三张定格（张开 / 伸食指 / 握拳）由生成图提供，

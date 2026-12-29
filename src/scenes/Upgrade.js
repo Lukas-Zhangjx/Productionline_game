@@ -4,6 +4,7 @@ import { Scene } from 'phaser';
 // 这是升级也是降级，看你怎么算：你干得越好，公司越快买得起机器，
 // 你就越快被顶走。文案不点破，画面也不点破，让玩家自己回过味来。
 import { CONFIG } from '../config.js';
+import { backdrop } from '../ui/sprite.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { cjkWrap } from '../ui/text.js';
 import { buildWorkshop } from '../ui/Workshop.js';
@@ -19,6 +20,7 @@ export class Upgrade extends Scene {
 
   create() {
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.5);
     const run = this.registry.get('run');
     const taken = CONFIG.stationOrder[run.machines - 1];
     const next = CONFIG.stationOrder[run.machines];

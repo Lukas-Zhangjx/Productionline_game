@@ -2,6 +2,7 @@
 // 午饭的附带效果作用于下半天，晚饭的作用于第二天。
 import { Scene } from 'phaser';
 import { CONFIG } from '../config.js';
+import { backdrop } from '../ui/sprite.js';
 import { toYuan } from '../config.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { makeButton } from '../ui/Button.js';
@@ -24,12 +25,13 @@ export class Lunch extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'canteen', 0.3);
     this.run = this.registry.get('run');
     this.meal = this.registry.get('meal') || 'lunch';
 
     this.add.text(L.w / 2, 70, this.meal === 'lunch' ? '午休' : '晚上', { ...FONT.midLt }).setOrigin(0.5);
 
-    this.face = drawFace(this, L.w / 2, 330, this.run.spirit, this.registry.get('faceExtra'));
+    this.face = drawFace(this, L.w / 2, 300, this.run.spirit, this.registry.get('faceExtra'), 420);
     this.note = this.add.text(L.w / 2, 560, '', {
       ...FONT.smallLt, align: 'center', wordWrap: { width: 620, callback: cjkWrap(620) }
     }).setOrigin(0.5);
@@ -43,11 +45,23 @@ export class Lunch extends Scene {
       const b = makeButton(this, L.w / 2, 740 + i * 130, label, () => this.choose(m.key), {
         w: 600, fill: can ? C.panel : 0xe3ded4
       });
+      // 菜摆在按钮左边。光写「盖饭 8 元」是菜单，摆上那碗饭才是食堂。
+      if (this.textures.exists('food_' + m.key)) {
+        const icon = this.add.image(-228, 0, 'food_' + m.key);
+        icon.setScale(116 / Math.max(icon.width, icon.height));
+        if (!can) icon.setAlpha(0.4);
+        b.add(icon);
+        b.label.setX(40);
+      }
       if (!can) { b.disableInteractive(); b.label.setColor(HEX(C.dim)); }
       return b;
     });
 
-    this.add.text(L.w / 2, 1320, '钱是负的也能赊着吃，欠到 80 块为止', { ...FONT.tiny }).setOrigin(0.5);
+    // 这句压在暗处会看不见，给它一条底衬
+    const hintY = 740 + MENU.length * 130 - 46;
+    this.add.graphics().fillStyle(C.ink, 0.55).fillRoundedRect(L.w / 2 - 290, hintY - 22, 580, 44, 10);
+    this.add.text(L.w / 2, hintY, '钱是负的也能赊着吃，欠到 80 块为止', { ...FONT.tiny, color: HEX(C.textLt) })
+      .setOrigin(0.5);
   }
 
   /** 能不能吃看的是欠款上限，不是手里有没有钱。 */
@@ -76,8 +90,8 @@ export class Lunch extends Scene {
 
     this.buttons.forEach((b) => b.destroy());
     this.face.destroy();
-    this.face = drawFace(this, CONFIG.layout.w / 2, 330, this.run.spirit,
-      key === 'rice' ? 'rice' : key === 'bun' ? 'bun' : undefined);
+    this.face = drawFace(this, CONFIG.layout.w / 2, 300, this.run.spirit,
+      key === 'rice' ? 'rice' : key === 'bun' ? 'bun' : undefined, 420);
     this.note.setText(FOOD_LINES[key]);
     if (this.meal === 'dinner') this.tv();
     makeButton(this, CONFIG.layout.w / 2, this.meal === 'dinner' ? 1230 : 1000,

@@ -39,7 +39,10 @@ export const C = {
   panelDim: 0xd6cfbd,
   textLt: 0xf2ece1,     // 深底上的字
   textDk: 0x151a18,     // 浅面板上的字
-  dim: 0x9aa39c,        // 深底上的次要字
+  dim: 0x9aa39c,        // 浅面板上的次要字（禁用的按钮）
+  // 压在背景图上的次要字。背景换成插画之后，原来那档灰直接看不见了——
+  // 不是不好看，是真的读不出来。深底上的小字一律用这个。
+  dimLt: 0xc2cbc4,
 
   skin: 0xf0c9a0,
   hair: 0x2a2320,
@@ -67,7 +70,7 @@ export const FONT = {
   big: { fontFamily: FAMILY, fontSize: '54px', color: HEX(C.textDk) },
   mid: { fontFamily: FAMILY, fontSize: '38px', color: HEX(C.textDk) },
   small: { fontFamily: FAMILY, fontSize: '30px', color: HEX(C.textDk) },
-  tiny: { fontFamily: FAMILY, fontSize: '24px', color: HEX(C.dim) },
+  tiny: { fontFamily: FAMILY, fontSize: '24px', color: HEX(C.dimLt) },
   // 深底上用的
   midLt: { fontFamily: FAMILY, fontSize: '38px', color: HEX(C.textLt) },
   smallLt: { fontFamily: FAMILY, fontSize: '30px', color: HEX(C.textLt) }

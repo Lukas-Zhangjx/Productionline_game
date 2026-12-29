@@ -10,6 +10,7 @@ import * as econ from '../rules/economy.js';
 import * as sp from '../rules/spirit.js';
 import * as E from '../rules/ending.js';
 import { needGuide } from './Guide.js';
+import { backdrop } from '../ui/sprite.js';
 
 const L = CONFIG.layout;
 const yuan = (n) => `${toYuan(n)} 元`;
@@ -19,6 +20,7 @@ export class DayEnd extends Scene {
 
   create() {
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'dorm', 0.62);
     const run = this.registry.get('run');
     const led = this.registry.get('led') || econ.newLedger();   // 缺了也不白屏
     const foodSpent = this.registry.get('foodSpent') || 0;

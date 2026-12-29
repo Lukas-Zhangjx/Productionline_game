@@ -8,6 +8,7 @@ import { Scene } from 'phaser';
 // 但也不写说明书：指引里直接摆真家伙，好的和坏的并排放，旁边一句话点破差别。
 // 看图比看字快，而且这图就是等会儿传送带上要来的那个。
 import { CONFIG } from '../config.js';
+import { backdrop } from '../ui/sprite.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { cjkWrap } from '../ui/text.js';
 import { makeButton } from '../ui/Button.js';
@@ -32,6 +33,7 @@ export class Guide extends Scene {
 
   create() {
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.6);
     const run = this.registry.get('run');
     const key = CONFIG.stationOrder[run.machines] || 'pick';
     const g = LINE_GUIDE[key] || LINE_GUIDE.pick;

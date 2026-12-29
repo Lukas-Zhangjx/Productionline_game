@@ -6,6 +6,7 @@ import { C, FONT, HEX } from '../ui/palette.js';
 import { makeButton } from '../ui/Button.js';
 import * as sp from '../rules/spirit.js';
 import { cjkWrap } from '../ui/text.js';
+import { backdrop } from '../ui/sprite.js';
 
 export class Night extends Scene {
   constructor() { super('Night'); }
@@ -13,6 +14,7 @@ export class Night extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'dorm', 0.5);
     const run = this.registry.get('run');
     const o = CONFIG.overtime;
 

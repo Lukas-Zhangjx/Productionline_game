@@ -6,6 +6,7 @@
 //
 // 原点放在脚底（0.5, 1），这样不管谁多高，脚都踩在同一条地平线上。
 import { C } from './palette.js';
+import { CONFIG } from '../config.js';
 
 /** 返回一个「影子 + 立绘」的容器，h 是人物在屏幕上的高度 */
 export function personSprite(scene, key, h, shadowW) {
@@ -16,4 +17,36 @@ export function personSprite(scene, key, h, shadowW) {
   const box = scene.add.container(0, 0, [sh, img]);
   box.art = img;
   return box;
+}
+
+/**
+ * 整屏铺底。没有这张图就返回 null，场景自己用原来的色块顶上。
+ *
+ * 为什么要配一层压暗：背景是实打实的插画，亮度和对比都比纯色块高，
+ * 白字压上去会糊。dim 是这屏的「可读性预算」，不是装饰。
+ */
+export function backdrop(scene, key, dim = 0.45) {
+  if (!scene.textures.exists(key)) return null;
+  const { w, h } = CONFIG.layout;
+  const img = scene.add.image(0, 0, key).setOrigin(0, 0);
+  const s = Math.max(w / img.width, h / img.height);      // 盖满，宁可裁掉边
+  img.setScale(s).setPosition((w - img.width * s) / 2, (h - img.height * s) / 2);
+  img.setDepth(-100);
+  if (dim > 0) {
+    const g = scene.add.graphics().setDepth(-99);
+    g.fillStyle(C.ink, dim).fillRect(0, 0, w, h);
+  }
+  return img;
+}
+
+/** 画在某个矩形里的小背景（开场漫画的格子用） */
+export function panelArt(scene, key, x, y, w, h) {
+  if (!scene.textures.exists(key)) return null;
+  const img = scene.add.image(x + w / 2, y + h / 2, key);
+  const s = Math.max(w / img.width, h / img.height);
+  img.setScale(s);
+  const mask = scene.make.graphics({ x: 0, y: 0 }, false);
+  mask.fillStyle(0xffffff).fillRoundedRect(x, y, w, h, 12);
+  img.setMask(mask.createGeometryMask());
+  return img;
 }

@@ -8,6 +8,7 @@ import * as sp from '../rules/spirit.js';
 import * as lines from '../rules/lines.js';
 import { BOSS_LINES, STATION_NAMES } from '../data/lines.js';
 import { TopBar } from '../ui/TopBar.js';
+import { addPauseButton } from '../ui/PauseButton.js';
 import { showBubble } from '../ui/Bubble.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
@@ -27,6 +28,7 @@ export class Overtime extends Scene {
     this.led = this.registry.get('led') || econ.newLedger();
 
     this.bar = new TopBar(this);
+    addPauseButton(this);
     this.bar.setMoney(this.run);
 
     const open = CONFIG.stationOrder.slice(this.run.machines);

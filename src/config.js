@@ -24,7 +24,6 @@ export const CONFIG = {
   maxDay: 10,
   halvesPerDay: 2,
   stationSec: 45,
-  switchSec: 1.5,
   opsPerStation: 24,
   stationOrder: ['pick', 'screw', 'label'],
 

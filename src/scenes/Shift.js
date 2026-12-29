@@ -8,10 +8,12 @@ import * as sp from '../rules/spirit.js';
 import * as lines from '../rules/lines.js';
 import { STATION_NAMES, STATION_HINTS } from '../data/lines.js';
 import { TopBar } from '../ui/TopBar.js';
+import { addPauseButton } from '../ui/PauseButton.js';
 import { buildWorkshop } from '../ui/Workshop.js';
 import { buildHands } from '../ui/Hands.js';
 import { needGuide } from './Guide.js';
 import { levelBanner } from '../ui/Banner.js';
+import { showLevelCard } from '../ui/LevelCard.js';
 import { juice } from '../ui/Juice.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
@@ -38,6 +40,7 @@ export class Shift extends Scene {
     this.buildMates();
     this.buildExec();
     this.bar = new TopBar(this);
+    addPauseButton(this);
     this.bar.setMoney(this.run);
     this.hint = this.add.text(L.w / 2, L.hintY, '', { ...FONT.tiny }).setOrigin(0.5).setDepth(600);
 
@@ -125,6 +128,7 @@ export class Shift extends Scene {
 
     this.hint.setText(STATION_HINTS[key] || '');
 
+    this.atStart = { ...this.led };          // 这一关的成绩 = 干完减去开工时
     this.station = new Maker(this, {
       onResult: (r) => this.onResult(r),
       onIdleTick: () => this.onIdle(),
@@ -161,9 +165,14 @@ export class Shift extends Scene {
     // 这一关刚混进新零件的话，先告诉玩家它的「坏」长什么样再开工。
     // 盯着一个网罩是不可能自己试出来「断了一根丝」是次品的。
     const next = this.queue[this.index + 1];
-    if (next && needGuide(this.run, next, this.isTour)) return this.toGuide(next);
-    this.hint.setText('换下一个工位');
-    this.time.delayedCall(CONFIG.switchSec * 1000, () => this.nextStation());
+    if (!next) return this.nextStation();                    // 这半天做完了，直接结
+    // 下一关有新东西要讲，指引那屏本身就带「开始」按钮，不用再加一道
+    if (needGuide(this.run, next, this.isTour)) return this.toGuide(next);
+    this.hint.setText('');
+    showLevelCard(this, {
+      diff: econ.diffLedger(this.atStart || this.freshLedger(), this.led), run: this.run, queue: this.queue, index: this.index + 1,
+      isTour: this.isTour, onGo: () => this.nextStation()
+    });
   }
 
   /** 当场进结局：组长在身后连错 5 个，或者公司的钱被扣穿 */
@@ -235,21 +244,6 @@ export class Shift extends Scene {
       this.okRun += 1;
       if (this.okRun === 5) { this.say('recover'); this.okRun = 0; }
     }
-  }
-
-  /** 有人开始盯着你：这一程的账从头记 */
-  watchStart() { this.watchOps = 0; this.watchBad = 0; }
-
-  /**
-   * 盯完走了。一件没错、而且确实干了活，就给一笔奖金。
-   * 奖金走 led.bonuses，和别的奖金一个口子，afterScore 里会顺带弹台词和音效。
-   */
-  watchEnd() {
-    if ((this.watchBad || 0) > 0 || (this.watchOps || 0) < CONFIG.watch.minOps) return;
-    const before = this.led;
-    this.led = econ.applyWatchBonus(this.led);
-    this.afterScore(before, this.led, this.station?.key);
-    this.bar.setMoney({ ...this.run, me: this.previewMe(), company: this.previewCompany() });
   }
 
   onIdle() {

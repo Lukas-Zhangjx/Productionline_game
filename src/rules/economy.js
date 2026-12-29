@@ -72,6 +72,19 @@ export function applyOvertimePay(led) {
   return { ...led, overtime: true, meDelta: led.meDelta + CONFIG.overtime.pay };
 }
 
+/**
+ * 两本账相减，得出「这一段」的成绩。
+ *
+ * 账本是按天累加的，但关间那张卡片要报的是刚才那一关——
+ * 直接拿当天的数去报，第三关看着总比第一关「做得多」，其实是在报一整天。
+ */
+export function diffLedger(a, b) {
+  return {
+    ok: b.ok - a.ok, bad: b.bad - a.bad, dustOk: b.dustOk - a.dustOk,
+    meDelta: b.meDelta - a.meDelta, bonuses: b.bonuses - a.bonuses, fines: b.fines - a.fines
+  };
+}
+
 export function goodRate(led) {
   const total = led.ok + led.bad;
   return total === 0 ? 0 : led.ok / total;

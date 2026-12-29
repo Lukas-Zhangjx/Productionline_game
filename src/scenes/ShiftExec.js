@@ -4,11 +4,27 @@
 // 他和组长、同事的区别在于他会直接结束这一局，所以判定要特别保守——
 // 宁可放过真摸鱼的，也不能开除正在干活的人。
 import { CONFIG } from '../config.js';
+import * as econ from '../rules/economy.js';
 import { C } from '../ui/palette.js';
 import { showBubble } from '../ui/Bubble.js';
 import { EXEC_LINES } from '../data/lines.js';
 
 export const execCast = {
+    /** 有人开始盯着你：这一程的账从头记 */
+    watchStart() { this.watchOps = 0; this.watchBad = 0; },
+
+    /**
+     * 盯完走了。一件没错、而且确实干了活，就给一笔奖金。
+     * 奖金走 led.bonuses，和别的奖金一个口子，afterScore 里会顺带弹台词和音效。
+     */
+    watchEnd() {
+      if ((this.watchBad || 0) > 0 || (this.watchOps || 0) < CONFIG.watch.minOps) return;
+      const before = this.led;
+      this.led = econ.applyWatchBonus(this.led);
+      this.afterScore(before, this.led, this.station?.key);
+      this.bar.setMoney({ ...this.run, me: this.previewMe(), company: this.previewCompany() });
+    },
+
   /**
    * 西装领导。
    * off -> warn（组长先慌，红灯闪，玩家有时间把手放回去）-> here -> leave

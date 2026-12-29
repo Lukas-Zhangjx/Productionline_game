@@ -157,3 +157,14 @@ test('「被盯着没出错」的奖金一天封顶', () => {
   assert.equal(l.bonuses, CONFIG.watch.cleanPay * CONFIG.watch.maxPerDay);
   assert.equal(l.watchPaid, CONFIG.watch.maxPerDay);
 });
+
+test('账本相减得出这一段的成绩', () => {
+  let a = fresh();
+  for (let i = 0; i < 5; i++) a = op(a, { ok: true, station: 'pick' });
+  let b = a;
+  for (let i = 0; i < 3; i++) b = op(b, { ok: true, station: 'pick' });
+  b = op(b, { ok: false, station: 'pick' });
+  const d = e.diffLedger(a, b);
+  assert.equal(d.ok, 3, '只算这一段做对了几个，不是当天总数');
+  assert.equal(d.bad, 1);
+});

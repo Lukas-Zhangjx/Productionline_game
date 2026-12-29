@@ -48,17 +48,28 @@ export function showBanner(scene, title, sub = '') {
  * 速度是悄悄涨的，新零件也是混进来的——不说就只觉得自己突然手生了。
  * 不挡操作，1.5 秒自己退场。
  */
-export function levelBanner(scene, run, queue, index, isTour) {
+/**
+ * 这一关哪里不一样。横幅和关间那张卡片共用——两处说法必须一致，
+ * 各写一套迟早会对不上。
+ */
+export function levelWhy(run, queue, index, isTour) {
   const key = queue[index];
   const level = (run.stage || 0) + 1;
   const prev = index > 0 ? queue[index - 1] : null;
   const types = key === 'pick' ? typesForLevel(run.stage || 0, CONFIG.stage.typesAt) : [];
   const prevTypes = key === 'pick'
     ? typesForLevel(Math.max(0, (run.stage || 0) - 1), CONFIG.stage.typesAt) : [];
-  const why = isTour ? '试工，三条线各走一关'
+  return isTour ? '试工，三条线各走一关'
     : key === 'dust' ? '给机器擦灰，钱只有一半'
     : prev && prev !== key ? '换了条线，手势不一样'
     : types.length > prevTypes.length ? '混进了新零件'
     : level > 1 ? '传送带更快了' : '';
-  showBanner(scene, `${STATION_NAMES[key]} · 第 ${level} 关`, why);
+}
+
+export function levelTitle(run, queue, index) {
+  return `${STATION_NAMES[queue[index]]} · 第 ${(run.stage || 0) + 1} 关`;
+}
+
+export function levelBanner(scene, run, queue, index, isTour) {
+  showBanner(scene, levelTitle(run, queue, index), levelWhy(run, queue, index, isTour));
 }

@@ -147,4 +147,13 @@ export const NEWS = {
   ]
 };
 
+// 工位底下那行小字：当前这个手势怎么做。和 STATION_NAMES 放一起，
+// 免得同一个工位的两种叫法散在两个文件里。
+export const STATION_HINTS = {
+  pick: '坏的点一下',
+  screw: '按住拧，到位松手',
+  label: '把标签拖到箱子上',
+  dust: '把灰点掉'
+};
+
 export const STATION_NAMES = { pick: '拣次品', screw: '打螺丝', label: '贴包装', dust: '擦灰' };

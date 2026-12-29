@@ -129,6 +129,11 @@ export class Intro extends Scene {
   go() {
     this.registry.set('half', 0);
     this.registry.set('guideHalf', 0);
-    this.scene.start('Guide');     // 第一天先给指引，不然玩家不知道进去干嘛
+    // 第一天先给指引，不然玩家不知道进去干嘛。
+    // 第一天上半天是试工（三条线各走一关），所以这张要走 tour 命名空间，
+    // 否则等他真调到打螺丝那条线时就不给指引了。
+    this.registry.set('guideKey', CONFIG.stationOrder[0]);
+    this.registry.set('guideTour', CONFIG.tourFirstHalf);
+    this.scene.start('Guide');
   }
 }

@@ -72,6 +72,9 @@ export class Upgrade extends Scene {
     this.registry.set('run', run);
     this.registry.set('half', 0);
     this.registry.set('guideHalf', 0);
+    // registry 是跨场景留着的，不清掉的话上一次试工的 key 会漏到这儿来
+    this.registry.set('guideKey', null);
+    this.registry.set('guideTour', false);
     this.scene.start('Guide');         // 新线新活，再给一次指引
   }
 

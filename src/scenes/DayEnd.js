@@ -107,6 +107,9 @@ export class DayEnd extends Scene {
     this.registry.set('half', 0);
     this.registry.set('guideHalf', 0);
     if (this.gotMachine) return this.scene.start('Upgrade');
+    // registry 是跨场景留着的，不清掉的话上一次试工的 key 会漏到这儿来
+    this.registry.set('guideKey', null);
+    this.registry.set('guideTour', false);
     this.scene.start(needGuide(this.after) ? 'Guide' : 'Shift');
   }
 }

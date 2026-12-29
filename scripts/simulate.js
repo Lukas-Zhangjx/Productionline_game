@@ -36,7 +36,7 @@ function newRun() {
  * 一个半天：当前这条线的三关，关越往后件数越多、传送带越快。
  * 调线之后偶尔摊上一关擦灰（钱减半、不计良率）。
  */
-function playHalf(run, led, spirit, { accuracy }, rng) {
+function playHalf(run, led, spirit, { accuracy }, rng, tour = false) {
   const key = CONFIG.stationOrder[run.machines];
   if (!key) return { led, spirit: sp.afterHalf(spirit) };
   let toSkip = sp.skipCount(spirit);
@@ -63,7 +63,10 @@ function playHalf(run, led, spirit, { accuracy }, rng) {
       }
       led = econ.applyOp(led, { ok, station: dust ? 'dust' : key, watched, dust });
     }
-    run.stage += 1;
+    // 第一天上半天是试工（三条线各走一关），不涨关卡。
+    // 关卡决定速度和件数，所以这半天不涨 = 整局的难度曲线整体后移三关，
+    // 模拟里不照做的话收入会算高一点。
+    if (!tour) run.stage += 1;
   }
   return { led, spirit: sp.afterHalf(spirit) };
 }
@@ -82,7 +85,8 @@ function playDay(run, strat, rng) {
   led.freeBadLeft += run.pendingFreeBad || 0;
   let spirit = run.spirit;
 
-  ({ led, spirit } = playHalf(run, led, spirit, strat, rng));
+  const tour = CONFIG.tourFirstHalf && run.day === 1 && run.machines === 0;
+  ({ led, spirit } = playHalf(run, led, spirit, strat, rng, tour));
 
   const lunch = strat.food(spirit, run.me);
   spirit = sp.afterFood(spirit, lunch);

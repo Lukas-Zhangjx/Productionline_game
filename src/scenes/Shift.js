@@ -6,11 +6,13 @@ import { platform } from '../platform.js';
 import * as econ from '../rules/economy.js';
 import * as sp from '../rules/spirit.js';
 import * as lines from '../rules/lines.js';
-import { STATION_NAMES } from '../data/lines.js';
+import { STATION_NAMES, STATION_HINTS } from '../data/lines.js';
 import { TopBar } from '../ui/TopBar.js';
 import { buildWorkshop } from '../ui/Workshop.js';
 import { buildHands } from '../ui/Hands.js';
 import { needGuide } from './Guide.js';
+import { levelBanner } from '../ui/Banner.js';
+import { juice } from '../ui/Juice.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
 import { Label } from '../stations/Label.js';
@@ -39,10 +41,17 @@ export class Shift extends Scene {
     this.bar.setMoney(this.run);
     this.hint = this.add.text(L.w / 2, L.hintY, '', { ...FONT.tiny }).setOrigin(0.5).setDepth(600);
 
-    this.queue = this.planQueue();
+    // 指引是切场景做的，回来 create() 会再跑一遍。
+    // 不把进度存住的话，这半天的关卡会从头再来一遍——以前每关都是同一条线，
+    // 看着像「又一关」所以没人发现；试工三条线轮着走，一眼就露馅了。
+    const stamp = `${this.run.day}:${this.half}`;
+    const resume = this.registry.get('queueStamp') === stamp;
+    this.queue = resume ? this.registry.get('queue') : this.planQueue();
+    this.index = resume ? (this.registry.get('queueIndex') ?? -1) : -1;
+    this.registry.set('queueStamp', stamp);
+    this.registry.set('queue', this.queue);
     this.actions = 0;
     this.okRun = 0;
-    this.index = -1;
     this.station = null;
     // Phaser 复用场景实例：create() 会再跑一遍，但实例上的旧属性还在。
     // lastLineT 不清，上一局的台词冷却会把这一局开头那句压掉；
@@ -72,7 +81,13 @@ export class Shift extends Scene {
    * 被机器顶掉几个工位 = 你现在在第几条线上，三条全没了就是光荣下岗（走结局）。
    * 丧气时跳掉这个半天的第一关。
    */
+  /** 第一天上半天是试工：三条线各走一关，让玩家先知道这厂里有几种活 */
+  get isTour() {
+    return CONFIG.tourFirstHalf && this.run.day === 1 && this.half === 0 && this.run.machines === 0;
+  }
+
   planQueue() {
+    if (this.isTour) return [...CONFIG.stationOrder];
     const key = CONFIG.stationOrder[this.run.machines];
     if (!key) return [];                      // 三条线全被顶了，这半天不该发生
     const skip = sp.skipCount(this.run.spirit);
@@ -97,19 +112,18 @@ export class Shift extends Scene {
 
   nextStation() {
     this.index += 1;
+    this.registry.set('queueIndex', this.index);
     if (this.index >= this.queue.length) return this.endHalf();
     const key = this.queue[this.index];
     this.bar.setHeader(this.run.day, this.half, STATION_NAMES[key], (this.run.stage || 0) + 1);
+    levelBanner(this, this.run, this.queue, this.index, this.isTour);
 
     const Maker = MAKERS[key];
     if (!Maker) return this.nextStation();
     const firstTime = !this.run.seenStations.includes(key);
     if (firstTime) this.run.seenStations.push(key);
 
-    this.hint.setText({
-      pick: '坏的点一下', screw: '按住拧，到位松手',
-      label: '把标签拖到箱子上', dust: '把灰点掉'
-    }[key] || '');
+    this.hint.setText(STATION_HINTS[key] || '');
 
     this.station = new Maker(this, {
       onResult: (r) => this.onResult(r),
@@ -127,19 +141,27 @@ export class Shift extends Scene {
     });
   }
 
+  /** 下一关换了活，先给张指引再开工。试工半天三条线各一张。 */
+  toGuide(key) {
+    this.registry.set('queueIndex', this.index);   // 回来接着这一关往下走
+    this.registry.set('led', this.led);
+    this.registry.set('run', this.run);
+    this.registry.set('guideHalf', this.half);
+    this.registry.set('guideKey', key);
+    this.registry.set('guideTour', this.isTour);
+    this.scene.start('Guide');
+  }
+
   afterStation() {
     this.station.stop();
     this.station = null;
     this.hands?.restAll();
-    this.run.stage = (this.run.stage || 0) + 1;     // 过了一关，下一关更难
+    // 试工半天不涨关卡：三条线各走一关，涨的话第三关的贴包装一上来就比正常难
+    if (!this.isTour) this.run.stage = (this.run.stage || 0) + 1;   // 过了一关，下一关更难
     // 这一关刚混进新零件的话，先告诉玩家它的「坏」长什么样再开工。
     // 盯着一个网罩是不可能自己试出来「断了一根丝」是次品的。
-    if (this.index + 1 < this.queue.length && needGuide(this.run)) {
-      this.registry.set('led', this.led);
-      this.registry.set('run', this.run);
-      this.registry.set('guideHalf', this.half);
-      return this.scene.start('Guide');
-    }
+    const next = this.queue[this.index + 1];
+    if (next && needGuide(this.run, next, this.isTour)) return this.toGuide(next);
     this.hint.setText('换下一个工位');
     this.time.delayedCall(CONFIG.switchSec * 1000, () => this.nextStation());
   }
@@ -180,7 +202,7 @@ export class Shift extends Scene {
       this.bar.setMoney({ ...this.run, me: this.previewMe(), company: this.previewCompany() });
       if (this.previewCompany() < 0) return this.toEnding('bankrupt');
     }
-    this.juice(ok, x, y);
+    juice(this, ok, x, y);
     if (this.station) this.bar.setLeft(this.station.total - this.station.spawned);
   }
 
@@ -253,28 +275,6 @@ export class Shift extends Scene {
   }
 
   /** 做对弹跳加碎屑，做错画面轻抖。丧气时和系统开了减少动态效果时都不给。 */
-  juice(ok, x, y) {
-    if (!sp.hasJuice(this.run.spirit)) return;
-    platform.playSound(ok ? 'sfx_ok' : 'sfx_bad', { volume: ok ? 0.5 : 0.6 });
-    if (ok) {
-      for (let i = 0; i < 5; i++) this.fleck(x, y);
-    } else if (!platform.reduceMotion() && this.registry.get('save')?.shake !== false) {
-      this.cameras.main.shake(120, 0.006);
-    }
-  }
-
-  /** 碎屑走对象池：一天几百次做对，每次现造五个圆会把渲染器拖垮。 */
-  fleck(x, y) {
-    const d = this.flecks.pop() || this.add.circle(0, 0, 7, C.good).setDepth(600);
-    d.setActive(true).setVisible(true).setAlpha(1);
-    d.x = x; d.y = y;
-    this.tweens.add({
-      targets: d, x: x + (Math.random() - 0.5) * 180, y: y - Math.random() * 150,
-      alpha: 0, duration: 420,
-      onComplete: () => { d.setActive(false).setVisible(false); this.flecks.push(d); }
-    });
-  }
-
   update(_t, deltaMs) {
     const dt = Math.min(deltaMs, 50) / 1000;
     const belt = 150 * (this.station?.daySpeed ?? 1);

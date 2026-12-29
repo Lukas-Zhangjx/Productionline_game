@@ -35,7 +35,10 @@ export class Guide extends Scene {
     this.cameras.main.setBackgroundColor(HEX(C.bg));
     backdrop(this, 'workshop', 0.6);
     const run = this.registry.get('run');
-    const key = CONFIG.stationOrder[run.machines] || 'pick';
+    // 工位由调用方指定：试工半天三条线轮着走，不能再按「当前产线」推
+    this.tour = !!this.registry.get('guideTour');
+    this.key = this.registry.get('guideKey') || CONFIG.stationOrder[run.machines] || 'pick';
+    const key = this.key;
     const g = LINE_GUIDE[key] || LINE_GUIDE.pick;
     const level = run.stage || 0;
     const types = key === 'pick' ? typesForLevel(level, CONFIG.stage.typesAt) : [];
@@ -44,7 +47,7 @@ export class Guide extends Scene {
 
     // 三种情况三个标题：头一回、换了线、线上混进新零件
     const first = (run.guided || []).length === 0;
-    const newLine = !first && !(run.guided || []).some((x) => x.startsWith(key + ':'));
+    const newLine = !first && !(run.guided || []).some((x) => x.endsWith(':' + key) || x.startsWith(key + ':'));
     this.add.text(L.w / 2, 96, first ? '第一天上工' : newLine ? '新线，新活' : '来新零件了', {
       ...FONT.title, fontSize: '50px'
     }).setOrigin(0.5);
@@ -134,19 +137,26 @@ export class Guide extends Scene {
   }
 
   /** 这次该不该给指引，看这个签名有没有出现过 */
-  sig(run) {
-    const key = CONFIG.stationOrder[run.machines] || 'pick';
-    const n = key === 'pick'
-      ? typesForLevel(run.stage || 0, CONFIG.stage.typesAt).length
-      : 0;
-    return `${key}:${n}`;
-  }
+  sig(run) { return guideSig(run, this.key, this.tour); }
 }
 
 /** 外面用这个判断要不要插一段指引 */
-export function needGuide(run) {
-  const key = CONFIG.stationOrder[run.machines];
-  if (!key) return false;
-  const n = key === 'pick' ? typesForLevel(run.stage || 0, CONFIG.stage.typesAt).length : 0;
-  return !(run.guided || []).includes(`${key}:${n}`);
+/**
+ * 这张指引的去重签名。
+ *
+ * 试工那半天单开一个命名空间（`tour:`）：第一天在三条线上各走一关，
+ * 都要给指引；但真正调到打螺丝那条线是好几天以后的事，那时候还得再给一次。
+ * 共用签名的话，第一天看过就把后面真换线的那次吃掉了。
+ */
+export function guideSig(run, key, tour = false) {
+  const k = key || CONFIG.stationOrder[run.machines] || 'pick';
+  if (tour) return `tour:${k}`;
+  const n = k === 'pick' ? typesForLevel(run.stage || 0, CONFIG.stage.typesAt).length : 0;
+  return `${k}:${n}`;
+}
+
+export function needGuide(run, key, tour = false) {
+  const k = key || CONFIG.stationOrder[run.machines];
+  if (!k) return false;
+  return !(run.guided || []).includes(guideSig(run, k, tour));
 }

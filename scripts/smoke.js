@@ -258,6 +258,81 @@ export const T = {
     };
   },
 
+  /**
+   * 出界检查：有没有东西画到屏幕外面去了。
+   *
+   * 文字和气泡最容易中招——气泡贴着人走，人走到边上气泡就被切掉半句话。
+   * 这种事截图不一定拍得到（人得正好站在那个位置），所以要能主动查。
+   */
+  offscreen() {
+    const W = CONF.w, H = CONF.h, out = [];
+    const walk = (o) => {
+      if (!o) return;
+      if (o.visible && o.getBounds && (typeof o.text === 'string' || o.type === 'Container')) {
+        const b = o.getBounds();
+        if (b.width > 2 && b.height > 2 && (b.x < -2 || b.right > W + 2 || b.y < -2 || b.bottom > H + 2)) {
+          const what = typeof o.text === 'string' ? `「${o.text.slice(0, 12)}」` : o.type;
+          if (typeof o.text === 'string' || (o.list || []).some((k) => typeof k.text === 'string')) {
+            out.push(`出界: ${what} 左${Math.round(b.x)} 右${Math.round(b.right)}`);
+          }
+        }
+      }
+      (o.list || []).forEach(walk);
+    };
+    T.cur().children.list.forEach(walk);
+    return [...new Set(out)];
+  },
+
+  /**
+   * 动态自检：抓「会动但没动画」和「朝向跟走向反了」这两类。
+   *
+   * 为什么要专门查这两样：它们不报错、测试不红、截图也看不出来——
+   * 组长倒着走了好几天才被人发现。所以采两帧位置，自己比。
+   *
+   * 用法：T.motion(120) 先让画面自己跑 120 帧，再看结果。
+   */
+  motion(frames = 120) {
+    const seen = new Map();
+    const sample = () => {
+      const walk = (o) => {
+        if (!o) return;
+        if (o.type === 'Container' || o.type === 'Sprite' || o.type === 'Image') {
+          if (o.visible) {
+            const r = seen.get(o) || { xs: [], anim: false, face: 1 };
+            r.xs.push(o.x);
+            r.anim = r.anim || !!(o.anims && o.anims.isPlaying);
+            const sp = (o.list || []).find((k) => k.anims && k.anims.isPlaying);
+            r.anim = r.anim || !!sp;
+            // 朝向是「容器的 scaleX 符号」乘「这张图有没有被 flipX」。
+            // 只看 scaleX 会漏：同事走近时缩放一直在变，朝向是用 flipX 做的。
+            const shown = sp || (o.list || []).find((k) => k.visible && k.flipX !== undefined);
+            r.face = (o.scaleX < 0 ? -1 : 1) * (shown && shown.flipX ? -1 : 1);
+            r.label = o.texKey || (o.texture && o.texture.key) ||
+              ((o.list || []).map((k) => k.texture && k.texture.key).filter(Boolean)[0]) || o.type;
+            seen.set(o, r);
+          }
+        }
+        (o.list || []).forEach(walk);
+      };
+      T.cur().children.list.forEach(walk);
+    };
+    for (let i = 0; i < frames; i++) { T.tick(1); if (i % 2 === 0) sample(); }
+
+    // 只看人。零件在传送带上平移是对的——它本来就是个硬东西，不该有走路动作。
+    const PEOPLE = /^(foreman|exec|agent|boy|mate_)/;
+    const out = [];
+    seen.forEach((r) => {
+      if (!PEOPLE.test(String(r.label))) return;
+      const move = Math.max(...r.xs) - Math.min(...r.xs);
+      if (move < 24) return;                       // 基本没动的不算
+      const dir = r.xs[r.xs.length - 1] - r.xs[0];
+      if (!r.anim) out.push(`只平移没动画: ${r.label}（走了 ${Math.round(move)} 像素）`);
+      else if (dir > 0 && r.face < 0) out.push(`倒着走: ${r.label} 往右走却朝左`);
+      else if (dir < 0 && r.face > 0) out.push(`倒着走: ${r.label} 往左走却朝右`);
+    });
+    return out.length ? out : ['没发现只平移或者倒着走的'];
+  },
+
   /** 把能到的每一屏走一遍，各自自检一次。简陋的屏会被列出来。 */
   auditAll() {
     const out = [];

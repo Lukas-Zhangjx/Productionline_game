@@ -15,6 +15,10 @@ export const IMAGES = [
   // 为什么不用 GIF 或视频：引擎把 <img> 当纹理上传，GIF 只取第一帧；
   // 视频没有透明通道，抠完背景一压缩就是一圈毛边。
   { key: 'foreman_walk', file: 'foreman_walk.png', frameWidth: 288, frameHeight: 560, frames: 4 },
+  { key: 'mate_a_walk', file: 'mate_a_walk.png', frameWidth: 190, frameHeight: 480, frames: 4 },
+  { key: 'mate_b_walk', file: 'mate_b_walk.png', frameWidth: 198, frameHeight: 480, frames: 4 },
+  { key: 'mate_c_walk', file: 'mate_c_walk.png', frameWidth: 198, frameHeight: 480, frames: 4 },
+  { key: 'exec_walk', file: 'exec_walk.png', frameWidth: 240, frameHeight: 556, frames: 4 },
   { key: 'mate_a', file: 'mate_a.png', w: 240, h: 330 },
   { key: 'mate_b', file: 'mate_b.png', w: 240, h: 330 },
   { key: 'mate_c', file: 'mate_c.png', w: 240, h: 330 },

@@ -4,7 +4,7 @@
 // 偶尔搭句话，才像在上班。
 import { C } from './palette.js';
 import { has } from '../assets.js';
-import { personSprite } from './sprite.js';
+import { personSprite, personWalker } from './sprite.js';
 
 const HEAD = 62;
 
@@ -18,7 +18,7 @@ const MATES = [
 
 export function buildMate(scene, kind = 0) {
   const key = ['mate_a', 'mate_b', 'mate_c'][kind % 3];
-  if (has(scene, key)) return personSprite(scene, key, 240);
+  if (has(scene, key)) return personWalker(scene, key, key + '_walk', 240);
   const m = MATES[kind % MATES.length];
   const g = scene.add.graphics();
   const line = (w = 6) => g.lineStyle(w, C.ink, 1);
@@ -66,7 +66,7 @@ export function buildMate(scene, kind = 0) {
  * 一眼就知道来的不是同一个级别的人。
  */
 export function buildExec(scene) {
-  if (has(scene, 'exec')) return personSprite(scene, 'exec', 278);
+  if (has(scene, 'exec')) return personWalker(scene, 'exec', 'exec_walk', 278);
   const g = scene.add.graphics();
   const line = (w = 7) => g.lineStyle(w, C.ink, 1);
   const H = 76;

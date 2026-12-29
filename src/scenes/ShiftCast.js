@@ -62,7 +62,10 @@ export const cast = {
           this.fState = 'enter';
           this.walkDir = Math.random() < 0.5 ? 1 : -1;
           f.x = this.walkDir > 0 ? -140 : L.w + 140;
-          f.setScale(-this.walkDir, 1);
+          // 朝向要跟走向一致。走路图是朝右画的，所以往右走 scaleX 就是 +1。
+          // 以前这里写的是 -walkDir：那会儿组长只有一张正面立绘，翻不翻都看不出来；
+          // 换成侧面逐帧之后，这个符号错了就是在倒着走。
+          f.setScale(this.walkDir, 1);
           f.setVisible(true);
         }
         return;
@@ -131,14 +134,21 @@ export const cast = {
       m.setScale(K.farScale);
       m.x = fromX; m.y = K.farY;
       m.setVisible(true);
-      const back = () => this.tweens.add({
-        targets: m, x: fromX, y: K.farY, scaleX: K.farScale, scaleY: K.farScale,
-        duration: K.comeSec * 1000, ease: 'Sine.inOut', onComplete: () => this.mateGone(m)
-      });
+      m.face?.(L.zoneX > fromX ? 1 : -1);
+      m.step?.(true);
+      const back = () => {
+        m.face?.(fromX > m.x ? 1 : -1);
+        m.step?.(true);
+        this.tweens.add({
+          targets: m, x: fromX, y: K.farY, scaleX: K.farScale, scaleY: K.farScale,
+          duration: K.comeSec * 1000, ease: 'Sine.inOut', onComplete: () => this.mateGone(m)
+        });
+      };
       this.tweens.add({
         targets: m, x: L.zoneX, y: K.nearY, scaleX: K.nearScale, scaleY: K.nearScale,
         duration: K.comeSec * 1000, ease: 'Sine.inOut',
         onComplete: () => {
+          m.step?.(false);                     // 走到跟前就站住，别原地踏步
           this.mateSay(m, K.nearY - 300);
           this.time.delayedCall(K.staySec * 1000, back);
         }
@@ -149,7 +159,9 @@ export const cast = {
     matePasses(m) {
       const L = CONFIG.layout;
       const dir = Math.random() < 0.5 ? 1 : -1;
-      m.setScale(-dir * 0.82, 0.82);
+      m.setScale(0.82);
+      m.face?.(dir);                            // 朝向用 flipX，别拿 scaleX 兼做
+      m.step?.(true);
       m.x = dir > 0 ? -150 : L.w + 150;
       m.y = L.horizon - 6;
       m.setVisible(true);
@@ -205,7 +217,12 @@ export const cast = {
           this.execIdleHit = false;               // 这几秒里有没有被偷懒判定抓到过
           if (this.station) { this.station.sinceAction = 0; this.station.missRun = 0; }
           this.exec.setVisible(true);
-          this.tweens.add({ targets: this.exec, x: L.zoneX + 150, duration: 700, ease: 'Quad.out' });
+          this.exec.face?.(-1);                 // 从右边进来，朝左走
+          this.exec.step?.(true);
+          this.tweens.add({
+            targets: this.exec, x: L.zoneX + 150, duration: 1100, ease: 'Sine.inOut',
+            onComplete: () => this.exec.step?.(false)   // 站定了就别踏步
+          });
           this.execSay();
         }
         return;
@@ -229,9 +246,11 @@ export const cast = {
           this.eState = 'leave';
           this.flashAlarm(false);
           this.say('bigBossGone');
+          this.exec.face?.(1);                  // 往右边走掉
+          this.exec.step?.(true);
           this.tweens.add({
-            targets: this.exec, x: L.w + 250, duration: 800,
-            onComplete: () => this.exec.setVisible(false)
+            targets: this.exec, x: L.w + 250, duration: 1100, ease: 'Sine.inOut',
+            onComplete: () => { this.exec.step?.(false); this.exec.setVisible(false); }
           });
           this.eTimer = this.rand(E.gapSec);
         }

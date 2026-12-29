@@ -72,3 +72,27 @@ export function panelArt(scene, key, x, y, w, h) {
   img.setMask(mask.createGeometryMask());
   return img;
 }
+
+/**
+ * 站着一张图、走起来一套逐帧图的人。
+ *
+ * 朝向用 flipX 而不是 scaleX = -1：同事走近时整体缩放一直在变（远小近大），
+ * 用 scaleX 兼做翻转的话，一翻就把远近也翻了。两件事必须分开管。
+ *
+ * 走路图一律是朝右画的，所以 face(1) 不翻、face(-1) 翻。
+ */
+export function personWalker(scene, standKey, walkKey, h, shadowW) {
+  const box = personSprite(scene, standKey, h, shadowW);
+  const walk = walkSprite(scene, walkKey, h);
+  if (walk) { box.add(walk); walk.setVisible(false); }
+  box.face = (dir) => {
+    box.art.setFlipX(dir < 0);
+    if (walk) walk.setFlipX(dir < 0);
+  };
+  box.step = (moving) => {
+    if (!walk) return;                 // 没有走路图就只能站着，至少不会错
+    walk.setVisible(moving);
+    box.art.setVisible(!moving);
+  };
+  return box;
+}

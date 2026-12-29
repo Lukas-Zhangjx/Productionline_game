@@ -1,5 +1,6 @@
 // 贴包装：把标签拖到箱子上对齐，误差 28 像素以内算对。
 // 四分之一的标签是倒的，得先点一下转正，贴反了算错。
+import { has } from '../assets.js';
 import { CONFIG } from '../config.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { Station } from './Station.js';
@@ -44,12 +45,22 @@ export class Label extends Station {
   }
 
   makeBox() {
-    const box = this.scene.add.graphics();
-    box.fillStyle(C.box, 1).fillRoundedRect(-130, -130, 260, 260, 10);
-    box.lineStyle(6, C.ink, 1).strokeRoundedRect(-130, -130, 260, 260, 10);
-    box.fillStyle(C.boxTape, 0.55).fillRect(-130, -18, 260, 36);
-    box.lineStyle(4, C.ink, 0.45).strokeRect(-LW / 2, -LH / 2, LW, LH);   // 贴标签的位置
-    return this.scene.add.container(0, 0, [box]);
+    // 有纸箱的图就用图。这张图一直躺在包里没人用——代码画的箱子和
+    // 传送带上那些生成的零件摆在一起，一眼看出是两套东西。
+    const kids = [];
+    if (has(this.scene, 'carton')) {
+      kids.push(this.scene.add.image(0, 0, 'carton').setDisplaySize(260, 260));
+    } else {
+      const box = this.scene.add.graphics();
+      box.fillStyle(C.box, 1).fillRoundedRect(-130, -130, 260, 260, 10);
+      box.lineStyle(6, C.ink, 1).strokeRoundedRect(-130, -130, 260, 260, 10);
+      box.fillStyle(C.boxTape, 0.55).fillRect(-130, -18, 260, 36);
+      kids.push(box);
+    }
+    const mark = this.scene.add.graphics();
+    mark.lineStyle(4, C.ink, 0.45).strokeRect(-LW / 2, -LH / 2, LW, LH);  // 贴标签的位置
+    kids.push(mark);
+    return this.scene.add.container(0, 0, kids);
   }
 
   makeTag() {

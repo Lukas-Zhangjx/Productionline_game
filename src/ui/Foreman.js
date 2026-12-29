@@ -7,7 +7,7 @@
 // 组长膘肥体壮，但只拿自己的胖说事，不画成丑角——画成憨实的胖子。
 import { C } from './palette.js';
 import { has } from '../assets.js';
-import { personSprite } from './sprite.js';
+import { personSprite, walkSprite } from './sprite.js';
 
 const HEAD = 86;     // 头半径，整个人高约 250
 
@@ -16,11 +16,19 @@ export function buildForeman(scene) {
 
   // 有素材就用素材。贴图比代码画的好看得多，但没有也要能玩。
   if (has(scene, 'foreman')) {
-    const p = personSprite(scene, 'foreman', 235);
-    box.add(p);
+    const p = personSprite(scene, 'foreman', 235);        // 站着：正面
+    const walk = walkSprite(scene, 'foreman_walk', 235);  // 走着：侧面逐帧
+    box.add(walk ? [p, walk] : [p]);
+    if (walk) walk.setVisible(false);
     box.phase = 0;
-    box.step = function (dt, moving) {        // 贴图没法摆腿，用整体弹跳代替
-      this.phase += moving ? dt * 7 : 0;
+    box.step = function (dt, moving) {
+      if (walk) {                              // 有逐帧图就切着用，别再假弹跳
+        walk.setVisible(moving);
+        p.setVisible(!moving);
+        p.art.y = 0;
+        return;
+      }
+      this.phase += moving ? dt * 7 : 0;       // 没有就整体弹一下，聊胜于无
       p.art.y = -Math.abs(Math.sin(this.phase)) * 7;
     };
     return box;

@@ -35,10 +35,17 @@ export const C = {
   bad: 0xe4572e,        // 做错、扣钱、次品
   warn: 0xe8a33d,
 
-  panel: 0xf0ead8,      // 面板底，只给小面积
-  panelDim: 0xd6cfbd,
-  textLt: 0xf2ece1,     // 深底上的字
-  textDk: 0x151a18,     // 浅面板上的字
+  // 面板和按钮走冷色，不走奶油米。
+  // 米底 + 细棕描边是最常见的那套默认皮肤，一眼就看出没挑过——
+  // 而且这个游戏的墙是工业绿，暖米压上去是脏的。
+  // 参照休闲手游那套做法：淡蓝白底 + 粗白描边 + 深色投影，没有细深线。
+  panel: 0xdce9f5,      // 面板底，冷色
+  panelDim: 0xb9cfe3,
+  outline: 0xffffff,    // 按钮和面板的描边，白的，要粗
+  sink: 0x16293d,       // 按钮下面那块投影，深海军蓝
+  key: 0x3f8fd0,        // 主按钮的饱和蓝
+  textLt: 0xf4f8fb,     // 深底上的字
+  textDk: 0x16293d,     // 浅面板上的字，深海军蓝不是纯黑
   dim: 0x9aa39c,        // 浅面板上的次要字（禁用的按钮）
   // 压在背景图上的次要字。背景换成插画之后，原来那档灰直接看不见了——
   // 不是不好看，是真的读不出来。深底上的小字一律用这个。
@@ -63,15 +70,28 @@ export const C = {
 
 export const HEX = (n) => '#' + n.toString(16).padStart(6, '0');
 
-const FAMILY = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
+// 字体是裁过的站酷快乐体（OFL，可商用），内嵌在 index.html 里，见 scripts/font-subset.py。
+// 系统默认黑体做兜底：字体没加载出来时游戏照样能看，只是没那个圆头粗体的劲儿。
+const FAMILY = '"GameFont","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
+
+// 压在背景图上的字要带描边和投影，不然再大也是糊的。
+// 背景换成插画之后尤其明显：纯色块上能看清的字，插画上就看不清。
+const ON_ART = {
+  stroke: HEX(C.sink), strokeThickness: 8,
+  shadow: { offsetX: 0, offsetY: 5, color: HEX(C.sink), blur: 0, fill: true }
+};
+const ON_ART_SM = {
+  stroke: HEX(C.sink), strokeThickness: 5,
+  shadow: { offsetX: 0, offsetY: 3, color: HEX(C.sink), blur: 0, fill: true }
+};
 
 export const FONT = {
-  title: { fontFamily: FAMILY, fontSize: '76px', color: HEX(C.textLt) },
+  title: { fontFamily: FAMILY, fontSize: '76px', color: HEX(C.textLt), ...ON_ART },
   big: { fontFamily: FAMILY, fontSize: '54px', color: HEX(C.textDk) },
   mid: { fontFamily: FAMILY, fontSize: '38px', color: HEX(C.textDk) },
   small: { fontFamily: FAMILY, fontSize: '30px', color: HEX(C.textDk) },
-  tiny: { fontFamily: FAMILY, fontSize: '24px', color: HEX(C.dimLt) },
+  tiny: { fontFamily: FAMILY, fontSize: '24px', color: HEX(C.dimLt), ...ON_ART_SM },
   // 深底上用的
-  midLt: { fontFamily: FAMILY, fontSize: '38px', color: HEX(C.textLt) },
-  smallLt: { fontFamily: FAMILY, fontSize: '30px', color: HEX(C.textLt) }
+  midLt: { fontFamily: FAMILY, fontSize: '38px', color: HEX(C.textLt), ...ON_ART_SM },
+  smallLt: { fontFamily: FAMILY, fontSize: '30px', color: HEX(C.textLt), ...ON_ART_SM }
 };

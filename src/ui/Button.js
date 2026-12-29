@@ -19,12 +19,16 @@ export function makeButton(scene, x, y, label, onTap, opts = {}) {
   const fill = opts.fill ?? C.panel;
   const box = scene.add.container(x, y);
 
+  // 画法：先在下面垫一块深色「底座」，再铺面色，最后描一圈粗白边。
+  // 不描深色细线——细深线配米底是最常见的那套默认皮肤，
+  // 粗白边 + 下沉的底座才有实体感，手指按下去也有东西可按。
+  const r = 22;
   const g = scene.add.graphics();
-  g.fillStyle(C.shadow, 0.18).fillRoundedRect(-w / 2 + 5, -h / 2 + 7, w, h, 18);
-  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
-  g.lineStyle(5, C.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 18);
+  g.fillStyle(C.sink, 1).fillRoundedRect(-w / 2, -h / 2 + 9, w, h, r);
+  g.fillStyle(fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+  g.lineStyle(6, C.outline, 1).strokeRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, r - 3);
 
-  const t = scene.add.text(0, 0, label, { ...FONT.mid, color: HEX(opts.textColor ?? C.ink) })
+  const t = scene.add.text(0, 0, label, { ...FONT.mid, color: HEX(opts.textColor ?? C.textDk) })
     .setOrigin(0.5);
 
   box.add([g, t]);
@@ -33,9 +37,10 @@ export function makeButton(scene, x, y, label, onTap, opts = {}) {
     hitAreaCallback: inBox,
     useHandCursor: true
   });
+  // 按下去是「压进底座」，不是整体缩小——缩小看着像后退，下沉才像按钮
   box.on('pointerdown', () => {
-    box.setScale(0.96);
-    scene.time.delayedCall(70, () => box.setScale(1));
+    t.y = 7; g.y = 7;
+    scene.time.delayedCall(90, () => { t.y = 0; g.y = 0; });
     onTap();
   });
   box.label = t;

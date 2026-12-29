@@ -9,6 +9,12 @@ export const IMAGES = [
   { key: 'agent', file: 'agent.png', w: 420, h: 560 },
   { key: 'boy', file: 'boy.png', w: 300, h: 420 },
   { key: 'exec', file: 'exec.png', w: 300, h: 420 },
+
+  // 逐帧图：一张图里横排几帧，引擎按帧播。frameWidth/frameHeight 一写，
+  // 它就走 addSpriteSheet 而不是 addImage（见 platform.loadImage）。
+  // 为什么不用 GIF 或视频：引擎把 <img> 当纹理上传，GIF 只取第一帧；
+  // 视频没有透明通道，抠完背景一压缩就是一圈毛边。
+  { key: 'foreman_walk', file: 'foreman_walk.png', frameWidth: 288, frameHeight: 560, frames: 4 },
   { key: 'mate_a', file: 'mate_a.png', w: 240, h: 330 },
   { key: 'mate_b', file: 'mate_b.png', w: 240, h: 330 },
   { key: 'mate_c', file: 'mate_c.png', w: 240, h: 330 },

@@ -39,6 +39,28 @@ export function backdrop(scene, key, dim = 0.45) {
   return img;
 }
 
+/**
+ * 逐帧动画的人物。没有逐帧图就返回 null，调用方退回静止立绘。
+ *
+ * 动画是全局注册的（scene.anims 挂在 game 上），场景重启会重复建，所以要 exists 挡一下。
+ */
+export function walkSprite(scene, key, h, frames = 4, fps = 8) {
+  if (!scene.textures.exists(key)) return null;
+  const anim = key + '_play';
+  if (!scene.anims.exists(anim)) {
+    scene.anims.create({
+      key: anim,
+      frames: scene.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }),
+      frameRate: fps,
+      repeat: -1
+    });
+  }
+  const sp = scene.add.sprite(0, 0, key).setOrigin(0.5, 1);
+  sp.setScale(h / sp.height);
+  sp.play(anim);
+  return sp;
+}
+
 /** 画在某个矩形里的小背景（开场漫画的格子用） */
 export function panelArt(scene, key, x, y, w, h) {
   if (!scene.textures.exists(key)) return null;

@@ -69,6 +69,62 @@ python3 scripts/asset-split.py ~/Downloads/Gemini_xxx.png 240 330 mate_a mate_b 
 背景图不能走 `asset-prep.py`：那套会抠白底，而天空和瓷砖墙本来就浅，会被抠出窟窿。
 背景用「盖满 + 居中裁 + 96 色量化」单独处理。
 
+### 动起来：逐帧图，不是 GIF 也不是视频
+
+**GIF 和视频在引擎里用不了。** Phaser 把 `<img>` 当纹理上传，GIF 只取第一帧；
+视频没有透明通道，抠完背景一压缩就是一圈毛边。能用的是逐帧图：
+一张图里横排几帧，引擎按帧播。
+
+所以不要让 Gemini「Animate」出视频再抠帧，直接让它画**分解动作**：
+
+> A walk cycle sprite sheet: the SAME character drawn 4 times in a horizontal row
+> with clear wide white gaps between each pose … Draw him at exactly the same size
+> and the same height in all four poses, feet on the same baseline.
+
+```bash
+python3 scripts/asset-sheet.py ~/Downloads/x.jpeg foreman_walk 4 280
+```
+
+它和 `asset-split.py` 的区别就是这个脚本存在的理由：split 切的是几个**不同**的
+东西，每张各自裁到自己的轮廓；sheet 切的是**同一个人**的几帧，所有帧必须共用
+一个取景框，而且**按脚底对齐**（走路时头会起伏，脚不会）——各裁各的，播起来人会乱抖。
+
+两个实测的坑：
+
+- 几个姿势会挨得很近，胳膊腿伸进邻格，**一列全透明的都找不到**。所以切不出来时
+  退回「等分 + 在接缝附近挑最空的一列下刀」。
+- 两腿之间那块白被腿和地面围死了，从画面边上漫不进去，会留下白块。
+  `key_white(holes=True)` 把被围住的白也抠掉——**画脸时绝对不能开**，牙齿和眼白
+  就是被围住的白。
+
+清单里写上 `frameWidth` / `frameHeight` 就会走 `addSpriteSheet`，
+用 `ui/sprite.js` 的 `walkSprite(scene, key, 身高)` 播。
+组长站着用正面立绘、走起来切到侧面逐帧。
+
+### 字体和配色
+
+**字体是裁过的站酷快乐体**（SIL OFL，可商用），原文件在 `vendor/fonts/`。
+
+完整中文字体 1.4 MB 起步，整包上限才 10 MB。但这个游戏的文字是固定的——
+台词全在 `src/data/`，界面文案全是源码里的字符串——所以能精确地只留用到的字：
+
+```bash
+python3 scripts/font-subset.py     # 771 个字符，1.4 MB -> 72 KB
+```
+
+它把子集 base64 内嵌进 `index.html`。**不单独放文件**，是为了不出现「先用系统字
+渲染一遍、字体到了再跳一次」——Phaser 的文字是画进纹理的，跳一次要全部重画。
+`platform.fontReady()` 在开机时等字体就位（最多 2.5 秒，超时就先用兜底字）。
+
+**配色别用奶油米。** 面板和按钮一律冷色：淡蓝白底 `C.panel`、粗白描边 `C.outline`、
+深海军蓝底座 `C.sink`。米底 + 细棕描边是最常见的那套默认皮肤，一眼就看出没挑过，
+而且这个游戏的墙是工业绿，暖米压上去是脏的。
+
+按钮的画法是「底座 + 面色 + 粗白边」，按下去是**压进底座**不是整体缩小——
+缩小看着像后退，下沉才像按钮。
+
+压在背景图上的字一律带描边和投影（`FONT` 里的 `ON_ART`），不然再大也是糊的。
+
 ### 画面自检：别等人来说「太简陋」
 
 ```js

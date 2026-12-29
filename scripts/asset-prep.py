@@ -13,11 +13,15 @@ import sys, os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 
-def key_white(im, block=4, white=240):
+def key_white(im, block=4, white=240, holes=False):
     """把白底抠成透明。Gemini 现在有时给 JPEG，没有 alpha，直接按 alpha 裁会裁出一条。
 
     不能简单地"凡是白的就透明"——牙齿、眼白、衬衫上的白块会被打出洞。
     所以从四边往里漫水填充，只有和画面边缘连通的那片白才算背景。
+
+    holes=True 时连「被轮廓围住的白」也一起抠掉。走路分解图要开这个：
+    两腿之间那块白是背景，被腿和地面围死了，从边上漫不进去。
+    画脸的时候绝对不能开——牙齿和眼白就是被围住的白。
 
     漫水在 1/block 的缩略图上做（全尺寸是四百万像素，纯 Python 的
     floodfill 太慢）。缩的时候用 BOX 再卡死 255，等于"整块全白才算白"，
@@ -38,6 +42,11 @@ def key_white(im, block=4, white=240):
     for xy in [(0, 0), (small.width - 1, 0), (0, small.height - 1), (small.width - 1, small.height - 1)]:
         if small.getpixel(xy) == 255:
             ImageDraw.floodfill(small, xy, 128, thresh=0)
+    if holes:
+        for yy in range(small.height):
+            for xx in range(small.width):
+                if small.getpixel((xx, yy)) == 255:
+                    ImageDraw.floodfill(small, (xx, yy), 128, thresh=0)
     bg = small.point(lambda v: 255 if v == 128 else 0).resize((w, h), Image.NEAREST)
     bg = bg.filter(ImageFilter.MaxFilter(7))                 # 把 BOX 保守掉的那几像素补回来
 

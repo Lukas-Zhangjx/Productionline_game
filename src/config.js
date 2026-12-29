@@ -130,12 +130,27 @@ export const CONFIG = {
   foreman: { gapSec: [11, 18], staySec: [2.5, 3.5], warnSec: 1, rate: 2 },
 
   // 同事偶尔从背后走过去，有时搭句话。产线上只有你和组长的话像个空厂
-  mate: { gapSec: [8, 16], talkChance: 0.45 },
+  mate: {
+    gapSec: [8, 16],
+    talkChance: 0.45,
+    comeChance: 0.5,      // 有多大概率是「走过来」而不是「路过」
+    farScale: 0.52,       // 在远处墙边的大小
+    nearScale: 1.1,       // 走到跟前的大小
+    farY: 652,            // 远处的脚底
+    nearY: 744,           // 跟前的脚底（再往下就压到第一排传送带了）
+    comeSec: 1.5,         // 走过来要多久
+    staySec: 2.6          // 在跟前待多久
+  },
 
   // 西装领导：来之前有预警，在场时停手超过 idleSec 当场开除
   // idleSec 要比组长那条（fine.idleSec = 5 秒）短，但不能短到老实干活的人也被抓。
   // 判定复用工位自己的 sinceAction，它已经分清了「该动手没动手」和「忍住不点」。
-  exec: { firstSec: [45, 80], gapSec: [70, 110], warnSec: 3.2, staySec: 7, idleSec: 3.5 },
+  exec: {
+    firstSec: [45, 80], gapSec: [70, 110], warnSec: 3.2, staySec: 7, idleSec: 3.5,
+    // 他在场期间至少要有这么久是「真有活可干」，那次停留才算数。
+    // 不设这条，换工位的空当里他一来就判你摸鱼——玩家想动都没得动。
+    liveSec: 2.5
+  },
 
   // 台词：两句之间至少隔 8 秒；冷却期间来了新的，只有奖罚这类重要的能插队。
   lines: { gapSec: 8, bubbleMs: 1500, important: ['bonus', 'fine', 'idleFine', 'perfectDay'] },

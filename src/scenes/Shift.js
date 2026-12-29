@@ -6,19 +6,16 @@ import { platform } from '../platform.js';
 import * as econ from '../rules/economy.js';
 import * as sp from '../rules/spirit.js';
 import * as lines from '../rules/lines.js';
-import { BOSS_LINES, STATION_NAMES } from '../data/lines.js';
+import { STATION_NAMES } from '../data/lines.js';
 import { TopBar } from '../ui/TopBar.js';
-import { showBubble } from '../ui/Bubble.js';
 import { buildWorkshop } from '../ui/Workshop.js';
-import { buildForeman } from '../ui/Foreman.js';
 import { buildHands } from '../ui/Hands.js';
-import { buildMate, buildExec } from '../ui/Mate.js';
 import { needGuide } from './Guide.js';
-import { EXEC_LINES, MATE_LINES } from '../data/lines.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
 import { Label } from '../stations/Label.js';
 import { Dust } from '../stations/Dust.js';
+import { cast } from './ShiftCast.js';
 
 const MAKERS = { pick: Pick, screw: Screw, label: Label, dust: Dust };
 
@@ -90,239 +87,9 @@ export class Shift extends Scene {
 
   // —— 组长 ——
 
-  buildForeman() {
-    const L = CONFIG.layout;
-    this.foreman = buildForeman(this).setDepth(4);
-    this.foreman.y = L.foremanY;
-    this.foreman.setVisible(false);          // 默认不在场
-    this.shadow = this.add.graphics().setDepth(700);
-    this.fState = 'off';
-    this.fTimer = this.rand(CONFIG.foreman.gapSec);
-    this.walkDir = 1;
-  }
-
-  /** 同事偶尔从背后走过去，有时搭句话 */
-  buildMates() {
-    const L = CONFIG.layout;
-    this.mates = [0, 1, 2].map((k) => {
-      const m = buildMate(this, k).setDepth(3).setScale(0.82);
-      m.y = L.horizon - 6;
-      m.setVisible(false);
-      return m;
-    });
-    this.mateTimer = this.rand(CONFIG.mate.gapSec);
-    this.mateOn = null;
-  }
-
-  /** 西装领导：来之前有预警，在场时被抓到摸鱼当场开除 */
-  buildExec() {
-    const L = CONFIG.layout;
-    this.exec = buildExec(this).setDepth(6).setScale(0.95);
-    this.exec.y = L.foremanY;
-    this.exec.x = L.w + 200;
-    this.exec.setVisible(false);
-    this.alarm = this.add.graphics().setDepth(760);
-    this.eState = 'off';
-    this.eTimer = this.rand(CONFIG.exec.firstSec);
-  }
-
   rand([a, b]) { return a + Math.random() * (b - a); }
 
   get foremanNear() { return this.fState === 'near'; }
-
-  updateForeman(dt) {
-    const L = CONFIG.layout;
-    this.fTimer -= dt;
-    const f = this.foreman;
-
-    if (this.fState === 'off') {
-      // 不在场。他不在的时候画面是空的，所以他一出现才有压迫感
-      if (this.fTimer <= 0) {
-        this.fState = 'enter';
-        this.walkDir = Math.random() < 0.5 ? 1 : -1;
-        f.x = this.walkDir > 0 ? -140 : L.w + 140;
-        f.setScale(-this.walkDir, 1);
-        f.setVisible(true);
-      }
-      return;
-    }
-
-    f.step(dt, this.fState !== 'near');
-
-    if (this.fState === 'enter') {
-      f.x += this.walkDir * 150 * dt;
-      const target = this.walkDir > 0 ? L.zoneX - 60 : L.zoneX + 60;
-      if ((this.walkDir > 0 && f.x >= target) || (this.walkDir < 0 && f.x <= target)) {
-        this.fState = 'warn';
-        this.fTimer = CONFIG.foreman.warnSec;
-      }
-    } else if (this.fState === 'warn') {
-      const k = 1 - Math.max(0, this.fTimer) / CONFIG.foreman.warnSec;
-      this.drawShadow(k * 0.28);
-      if (this.fTimer <= 0) { this.fState = 'near'; this.fTimer = this.rand(CONFIG.foreman.staySec); }
-    } else if (this.fState === 'near') {
-      this.drawShadow(0.28);
-      if (this.fTimer <= 0) {
-        this.fState = 'leave';
-        this.bossBad = 0;                     // 他一走，连错数清零
-        this.drawShadow(0);
-      }
-    } else if (this.fState === 'leave') {
-      f.x += this.walkDir * 170 * dt;
-      if (f.x < -180 || f.x > L.w + 180) {
-        this.fState = 'off';
-        this.fTimer = this.rand(CONFIG.foreman.gapSec);
-        f.setVisible(false);
-      }
-    }
-  }
-
-  /** 同事路过 */
-  updateMates(dt) {
-    const L = CONFIG.layout;
-    if (this.mateOn) {
-      this.mateOn.x += this.mateDir * 110 * dt;
-      if (this.mateOn.x < -160 || this.mateOn.x > L.w + 160) {
-        this.mateOn.setVisible(false);
-        this.mateOn = null;
-        this.mateTimer = this.rand(CONFIG.mate.gapSec);
-      }
-      return;
-    }
-    this.mateTimer -= dt;
-    if (this.mateTimer > 0) return;
-    const m = this.mates[Math.floor(Math.random() * this.mates.length)];
-    this.mateDir = Math.random() < 0.5 ? 1 : -1;
-    m.x = this.mateDir > 0 ? -150 : L.w + 150;
-    m.setScale(-this.mateDir * 0.82, 0.82);
-    m.setVisible(true);
-    this.mateOn = m;
-    if (Math.random() < CONFIG.mate.talkChance) {
-      const t = MATE_LINES[Math.floor(Math.random() * MATE_LINES.length)];
-      this.time.delayedCall(1400, () => {
-        if (this.mateOn === m) showBubble(this, t, { x: m.x, y: L.horizon - 230, ms: 1800 });
-      });
-    }
-  }
-
-  /**
-   * 西装领导。
-   * off -> warn（组长先慌，红灯闪，玩家有时间把手放回去）-> here -> leave
-   * 在 here 期间停手超过 execIdleSec 就当场开除。
-   */
-  updateExec(dt) {
-    const L = CONFIG.layout;
-    const E = CONFIG.exec;
-    this.eTimer -= dt;
-
-    if (this.eState === 'off') {
-      if (this.eTimer <= 0) {
-        this.eState = 'warn';
-        this.eTimer = E.warnSec;
-        this.say('bigBossWarn');
-        this.flashAlarm(true);
-      }
-      return;
-    }
-
-    if (this.eState === 'warn') {
-      if (this.eTimer <= 0) {
-        this.eState = 'here';
-        this.eTimer = E.staySec;
-        // 他进场时记一下你做成了多少件，走的时候再看。
-        // 判定就一条：他看着你的这几秒，你一件活都没干成。
-        // 试过用时间算「停手」，也试过复用偷懒事件，两条都不行——
-        // 拣次品里连着来几片好扇叶是常事，忍住不点是正确操作，
-        // 按时间判会抓老实人，按偷懒事件判又抓不到真摸鱼的。
-        this.execActionsAt = this.actions || 0;
-        if (this.station) { this.station.sinceAction = 0; this.station.missRun = 0; }
-        this.exec.setVisible(true);
-        this.tweens.add({ targets: this.exec, x: L.zoneX + 150, duration: 700, ease: 'Quad.out' });
-        this.execSay();
-      }
-      return;
-    }
-
-    if (this.eState === 'here') {
-      // 被抓的判定不在这儿算，走 onIdle()——那是游戏本来就有的偷懒事件，
-      // 已经处理过「停手 5 秒 / 连漏 3 个」和「拣次品里忍住不点也是在干活」的区别。
-      // 自己再算一套时间，必然会把老实干活的人也抓了（试过，确实抓了）。
-      if (this.eTimer <= 0) {
-        const did = (this.actions || 0) - (this.execActionsAt ?? 0);
-        if (did <= 0) return this.fired();     // 他看了半天，你一件都没干成
-        this.eState = 'leave';
-        this.flashAlarm(false);
-        this.say('bigBossGone');
-        this.tweens.add({
-          targets: this.exec, x: L.w + 250, duration: 800,
-          onComplete: () => this.exec.setVisible(false)
-        });
-        this.eTimer = this.rand(E.gapSec);
-      }
-      return;
-    }
-
-    if (this.eState === 'leave' && this.eTimer <= 0) this.eState = 'off';
-  }
-
-  execSay() {
-    const pool = EXEC_LINES.filter((l) => l.on === 'bigBossHere');
-    const l = pool[Math.floor(Math.random() * pool.length)];
-    this.time.delayedCall(900, () => {
-      if (this.eState === 'here') {
-        showBubble(this, l.text, { x: CONFIG.layout.zoneX + 150, y: 430, ms: 2200 });
-      }
-    });
-  }
-
-  /** 预警：红灯闪。看见这个就把手放回传送带上 */
-  flashAlarm(on) {
-    const L = CONFIG.layout;
-    this.alarm.clear();
-    if (this.alarmTween) { this.alarmTween.stop(); this.alarmTween = null; }
-    if (!on) { this.alarm.setAlpha(1); return; }
-    this.alarm.fillStyle(C.bad, 0.5).fillRect(0, L.topBar, L.w, 16);
-    this.alarm.fillStyle(C.bad, 0.5).fillRect(0, L.h - 16, L.w, 16);
-    this.alarm.setAlpha(1);
-    this.alarmTween = this.tweens.add({
-      targets: this.alarm, alpha: 0.15, duration: 320, yoyo: true, repeat: -1
-    });
-  }
-
-  fired() {
-    if (this.eState === 'done') return;
-    this.flashAlarm(false);
-    const l = EXEC_LINES.find((x) => x.on === 'fired');
-    showBubble(this, l.text, { x: CONFIG.layout.zoneX + 150, y: 430, ms: 1600 });
-    this.eState = 'done';
-    this.time.delayedCall(1500, () => this.toEnding('fired'));
-  }
-
-  drawShadow(a) {
-    const L = CONFIG.layout;
-    this.shadow.clear();
-    if (a <= 0) return;
-    this.shadow.fillStyle(C.shadow, a).fillRect(0, L.topBar, L.w, L.h - L.topBar);
-    // 影子从他站的位置往玩家这边铺过来，比全屏压黑更像"人走近了"
-    this.shadow.fillStyle(C.shadow, a * 0.8)
-      .fillTriangle(this.foreman.x - 120, L.horizon, this.foreman.x + 120, L.horizon,
-                    this.foreman.x, L.h);
-  }
-
-  // —— 台词 ——
-
-  say(on, ctx = {}) {
-    const now = this.time.now / 1000;
-    const since = now - this.lastLineT;
-    if (!lines.canSpeak(on, since)) return;
-    const line = lines.pickLine(BOSS_LINES, { on, ctx, seen: this.run.seenLines });
-    if (!line) return;
-    this.lastLineT = now;
-    this.run.seenLines = lines.markSaid(this.run.seenLines, line.id);
-    showBubble(this, line.text, { ms: CONFIG.lines.bubbleMs });
-  }
-
-  // —— 工位流转 ——
 
   nextStation() {
     this.index += 1;
@@ -438,6 +205,9 @@ export class Shift extends Scene {
   }
 
   onIdle() {
+    // 领导在场时记一笔：开除要「系统判你停手」和「一件没做成」两个信号都齐。
+    // 只看后者太脆——交接、指引、手速差一点都会被算成摸鱼，试玩第一天就被开除。
+    if (this.eState === 'here') this.execIdleHit = true;
     const before = this.led;
     this.led = econ.applyIdle(this.led);
     this.say(this.led.fines > before.fines ? 'idleFine' : 'idleWarn');
@@ -491,3 +261,6 @@ export class Shift extends Scene {
     this.station?.update(dt);
   }
 }
+
+// 车间里的人单独一个文件，混进来；理由见 ShiftCast.js 开头。
+Object.assign(Shift.prototype, cast);

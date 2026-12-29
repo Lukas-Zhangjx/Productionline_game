@@ -88,7 +88,16 @@ export const T = {
     return true;
   },
 
-  /** 把当前工位玩完。accuracy 是想要的准确率，用来验证经济数值而不只是"能点"。 */
+  /**
+   * 把当前工位玩完。accuracy 是「想做对的比例」。
+   *
+   * 注意：**它不等于实际良率**。三排传送带之后，这个驱动一帧只点一个，
+   * 另外两排的次品会直接溜走，溜走算漏，所以 accuracy=0.95 实测只有五成左右，
+   * 一整天下来足够把公司扣穿、触发破产结局。
+   *
+   * 那是判定正确，不是 bug——但别拿它验数值。**数值一律以 npm run simulate 为准**，
+   * 那边是纯规则层的蒙特卡洛，不受点击手速影响。这里只用来验流程跑不跑得通。
+   */
   auto(maxFrames = 5000, accuracy = 1) {
     const want = () => Math.random() < accuracy;
     const from = T.scene()[0];
@@ -156,11 +165,30 @@ export const T = {
   },
 
   /** 一天：三工位 -> 午饭 -> 三工位 -> 工资条 -> 晚上 -> 结算。返回落到哪个场景。 */
+  /**
+   * 新手指引挡在工位前面，按它自己的「开始」过去。
+   *
+   * 别用坐标瞎点：指引是后加的，按钮位置会变，点空了自测就在这儿空转，
+   * 看上去像「一整天 0 个操作」，很难查。按文字点，位置怎么挪都不怕。
+   */
+  skipGuide() {
+    for (let i = 0; i < 4 && T.scene()[0] === 'Guide'; i++) {
+      try { T.tapText('开始'); } catch { T.tap(390, T.cur().sys.game.config.height - 120); }
+      T.tick(40);
+    }
+    return T.scene()[0];
+  },
+
   day({ accuracy = 1, lunch = '盖饭', night = '睡觉', dinner = '馒头' } = {}) {
     return T.fast(() => {
-      for (let i = 0; i < 5 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(120); }
+      T.skipGuide();
+      for (let i = 0; i < 5 && (T.scene()[0] === 'Shift' || T.scene()[0] === 'Guide'); i++) {
+        T.skipGuide(); T.auto(6000, accuracy); T.tick(120);
+      }
       if (T.scene()[0] === 'Lunch') { T.tapText(lunch); T.tick(8); T.tapText('回车间'); T.tick(12); }
-      for (let i = 0; i < 5 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(120); }
+      for (let i = 0; i < 5 && (T.scene()[0] === 'Shift' || T.scene()[0] === 'Guide'); i++) {
+        T.skipGuide(); T.auto(6000, accuracy); T.tick(120);
+      }
       if (T.scene()[0] === 'Payslip') { T.tapText('明天继续'); T.tick(12); }
       if (T.scene()[0] === 'Night') {
         if (night === '加班') { T.tapText('加班 30'); T.tick(20); T.auto(4000, accuracy); T.tick(120); }

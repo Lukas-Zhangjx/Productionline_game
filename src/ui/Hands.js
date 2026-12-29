@@ -166,15 +166,40 @@ export function buildHands(scene) {
   hands.forEach((h, i) => { h.x = restX[i]; h.y = restY; });
 
   const box = scene.add.container(0, 0, [shade, arms, ...hands]).setDepth(520);
-  const anchor = [{ x: restX[0] - 34, y: L.h + 90 }, { x: restX[1] + 34, y: L.h + 90 }];
+  // 肩点只往外挪一点：挪多了前臂斜得厉害，腕子那个接缝就藏不住
+  const anchor = [{ x: restX[0] - 16, y: L.h + 90 }, { x: restX[1] + 16, y: L.h + 90 }];
 
-  /** 前臂每帧从画面外的肩点画到手腕，手走到哪都连着 */
+  /**
+   * 前臂每帧从画面外的肩点画到腕子里，手走到哪都连着。
+   *
+   * 三个数都是从 hand_open.png 量出来的，不是估的：
+   * 袖口在图里宽 191/400，按 176 的显示宽算就是 84；
+   * 袖口中心在图里是 226 不是 200，**偏右 26**，换算过来 11 像素——
+   * 画在手的正中间，腕子那儿就是个台阶；
+   * 袖口底边在 507/520，所以接缝要收到 h.y 上面去。
+   *
+   * 画成平行四边形而不是画一条线：线的端帽是垂直于线向的，
+   * 斜着画时顶边就是斜的，和袖口的水平底边对不上。
+   * 顶边也不描边——那条边压在袖口底下，描了就露出来。
+   */
+  const ARM_W = 84, CUFF_DX = 11, JOINT = 10;
   const drawArms = () => {
     arms.clear();
     hands.forEach((h, i) => {
       const a = anchor[i];
-      arms.lineStyle(54, C.ink, 1).lineBetween(a.x, a.y, h.x, h.y + 18);
-      arms.lineStyle(42, C.cloth, 1).lineBetween(a.x, a.y, h.x, h.y + 18);
+      const cx = h.x + CUFF_DX * (h.sign ?? 1);
+      const top = h.y - JOINT;
+      const hw = ARM_W / 2;
+      arms.fillStyle(C.cloth, 1).fillPoints([
+        { x: cx - hw, y: top }, { x: cx + hw, y: top },
+        { x: a.x + hw, y: a.y }, { x: a.x - hw, y: a.y }
+      ], true);
+      // 描边往里收半个线宽，这样「填色 + 描边」的外沿正好落在袖口边上，
+      // 不收的话两边各鼓出 3.5 像素，腕子看着就是个台阶
+      const e = hw - 3.5;
+      arms.lineStyle(7, C.ink, 1)
+        .lineBetween(cx - e, top, a.x - e, a.y)
+        .lineBetween(cx + e, top, a.x + e, a.y);
     });
   };
 

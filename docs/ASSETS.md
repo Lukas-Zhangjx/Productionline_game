@@ -155,11 +155,12 @@ python3 scripts/asset-trim.py foreman agent boy exec mate_a mate_b mate_c
 **零件和手不能裁**：好叶片和坏叶片要保持同一个取景框，各裁各的会让次品缩放得
 和良品不一样大；三张手势图同理，裁了就对不上位置。
 
-### 工服统一浅蓝 `#6cb8e1`
+### 工服统一深蓝 `#35628f`
 
 主角、组长、三个同事穿的是同一套工服，颜色是 `src/ui/palette.js` 里的 `C.cloth`。
-出图时一定要在提示词里写 **LIGHT BLUE**，别让它自己挑——原来组长那版是土黄的，
-和车间的工业绿顶在一起又脏又闷。
+出图时一定要在提示词里写 **dark navy work uniform**，别让它自己挑：
+工装就是深蓝或者灰，浅蓝那是衬衫，而且浅蓝压在工业绿的墙上发飘。
+组长最早那版是土黄的，和工业绿顶在一起又脏又闷。
 
 区分人物靠体型、头发和手里的东西，**不靠衣服颜色**。
 诚信哥（花衬衫）和西装领导（深蓝西装）不是厂里的人，不穿工服，这个对比本身就是信息。
@@ -167,11 +168,13 @@ python3 scripts/asset-trim.py foreman agent boy exec mate_a mate_b mate_c
 生成的立绘里颜色是烤死的，所以改工服颜色时贴图要跟着换，别只改 `palette.js`：
 
 ```bash
-python3 scripts/asset-recolor.py assets/hand_open.png 4f7ea4 6cb8e1
+python3 scripts/asset-recolor.py assets/hand_open.png 6cb8e1 35628f
 ```
 
 它整体平移 RGB 差值而不是直接刷色，平涂块的描边和抗锯齿过渡都还在。
 **手的袖口尤其不能漏**——手在屏幕下方一直占着三分之一，和胳膊两个蓝一眼就看得出来。
+逐帧图也别漏：它是后生成的，烤进去的蓝和立绘未必是同一个值，
+改色前先采样一次（深浅两档都要采，容差只有 70，亮部那档常常落在外面）。
 
 **生成人物的三条经验**（都是实际撞上的）：
 

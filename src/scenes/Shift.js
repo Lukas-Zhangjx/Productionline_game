@@ -92,6 +92,9 @@ export class Shift extends Scene {
 
   get foremanNear() { return this.fState === 'near'; }
 
+  /** 有人盯着你：组长站到身后，或者领导在场。扣钱翻倍就看这个。 */
+  get watched() { return this.foremanNear || this.eState === 'here'; }
+
   nextStation() {
     this.index += 1;
     if (this.index >= this.queue.length) return this.endHalf();
@@ -171,7 +174,7 @@ export class Shift extends Scene {
       // 擦灰要带上 dust：公司照常给，你的工钱减半，而且不计良率。
       // 不传这个标志的话擦灰会按全价算，后期全自动化了还能刷底薪。
       this.led = econ.applyOp(this.led, {
-        ok, station, foremanNear: this.foremanNear, dust: station === 'dust'
+        ok, station, watched: this.watched, dust: station === 'dust'
       });
       this.afterScore(before, this.led, station);
       this.bar.setMoney({ ...this.run, me: this.previewMe(), company: this.previewCompany() });
@@ -186,6 +189,13 @@ export class Shift extends Scene {
   previewCompany() { return this.run.company + this.led.companyDelta + this.led.fines; }
 
   afterScore(before, after, station) {
+    // 被盯着的这一程记两个数：做了几件、错了几件。
+    // 他走的时候一件没错才给奖金；门槛是 watch.minOps，
+    // 不然他刚站定你就收工，等于站着白拿。
+    if (this.watched) {
+      this.watchOps = (this.watchOps || 0) + (after.ok + after.bad - before.ok - before.bad);
+      if (after.bad > before.bad) this.watchBad = (this.watchBad || 0) + 1;
+    }
     // 组长每次来都重新计连错数，他一走就清零
     if (after.bad > before.bad && this.foremanNear) {
       this.bossBad = (this.bossBad || 0) + 1;
@@ -203,6 +213,21 @@ export class Shift extends Scene {
       this.okRun += 1;
       if (this.okRun === 5) { this.say('recover'); this.okRun = 0; }
     }
+  }
+
+  /** 有人开始盯着你：这一程的账从头记 */
+  watchStart() { this.watchOps = 0; this.watchBad = 0; }
+
+  /**
+   * 盯完走了。一件没错、而且确实干了活，就给一笔奖金。
+   * 奖金走 led.bonuses，和别的奖金一个口子，afterScore 里会顺带弹台词和音效。
+   */
+  watchEnd() {
+    if ((this.watchBad || 0) > 0 || (this.watchOps || 0) < CONFIG.watch.minOps) return;
+    const before = this.led;
+    this.led = econ.applyWatchBonus(this.led);
+    this.afterScore(before, this.led, this.station?.key);
+    this.bar.setMoney({ ...this.run, me: this.previewMe(), company: this.previewCompany() });
   }
 
   onIdle() {
@@ -259,6 +284,13 @@ export class Shift extends Scene {
     this.updateForeman(dt);
     this.updateMates(dt);
     this.updateExec(dt);
+    // 「被盯着」的开始和结束在这儿统一判，不塞进各自的状态机：
+    // 组长和领导可能同时在场，各记各的会把这一程的账来回清零。
+    const now = this.watched;
+    if (now !== this.wasWatched) {
+      if (now) this.watchStart(); else this.watchEnd();
+      this.wasWatched = now;
+    }
     this.station?.update(dt);
   }
 }

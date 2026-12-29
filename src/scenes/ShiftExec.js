@@ -24,6 +24,12 @@ export const execCast = {
         // 没有活干的时候别开场：换工位、过场、指引这些空当里玩家想动也动不了，
         // 他一来就判「一件都没干成」，等于平白开除。这条不补，试玩第一天就会撞上。
         if (!this.station || this.station.finished) { this.eTimer = 1.5; return; }
+        // 同时在场不超过两人。领导优先级最高：场上满了就把同事请走，
+        // 但不跟组长挤——组长正在场就再等一会儿，等他走了再来。
+        if (this.stageCount() >= CONFIG.watch.maxPeople) {
+          if (this.fState !== 'off') { this.eTimer = 1.2; return; }
+          if (this.mateOn) { this.tweens.killTweensOf(this.mateOn); this.mateGone(this.mateOn); }
+        }
         this.eState = 'warn';
         this.eTimer = E.warnSec;
         this.say('bigBossWarn');

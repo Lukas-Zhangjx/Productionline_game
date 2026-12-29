@@ -11,10 +11,17 @@ const mulberry32 = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// 组长站在你身后的时间占比：平均每 17 秒来一次，站 3 秒
 const avg = ([a, b]) => (a + b) / 2;
-const FOREMAN_SHARE = avg(CONFIG.foreman.staySec) /
-  (avg(CONFIG.foreman.gapSec) + avg(CONFIG.foreman.staySec));
+
+// 「被盯着」要按**一段**来模拟，不能每件独立抽。
+//
+// 一开始写成「每件以 17% 的概率被盯着」，结果「一程没出错给奖金」几乎
+// 从不触发——连续 6 件都抽中的概率是 0.17 的 6 次方，等于零。
+// 可实际上组长是站过来盯三秒，这三秒里过去的那几件都算同一程。
+// 按秒换算成件数：一个工位 45 秒做 24 件，所以每件约 1.9 秒。
+const SEC_PER_OP = CONFIG.stationSec / CONFIG.opsPerStation;
+const WATCH_OPS = Math.max(1, Math.round(avg(CONFIG.foreman.staySec) / SEC_PER_OP));
+const GAP_OPS = Math.max(1, Math.round(avg(CONFIG.foreman.gapSec) / SEC_PER_OP));
 
 function newRun() {
   const s = CONFIG.start;
@@ -38,12 +45,23 @@ function playHalf(run, led, spirit, { accuracy }, rng) {
     const dust = run.machines > 0 && i > 0 && rng() < CONFIG.dustChance;
     const level = Math.min(run.stage, CONFIG.stage.maxLevel);
     const ops = sp.opsFor(CONFIG.opsPerStation + level * CONFIG.stage.opsAdd, spirit);
+    // 被盯着的那几秒：扣钱翻倍，一程没出错还有奖金。
+    // 奖金必须模拟进来，否则准确率越高算出来的收入越偏低。
+    let watchLeft = 0, watchRun = null;
     for (let n = 0; n < ops; n++) {
-      const foremanNear = rng() < FOREMAN_SHARE;
-      led = econ.applyOp(led, {
-        ok: dust ? true : rng() < accuracy,
-        station: dust ? 'dust' : key, foremanNear, dust
-      });
+      if (watchLeft === 0 && rng() < 1 / GAP_OPS) { watchLeft = WATCH_OPS; watchRun = { ops: 0, bad: 0 }; }
+      const watched = watchLeft > 0;
+      const ok = dust ? true : rng() < accuracy;
+      if (watched) {
+        watchRun.ops += 1;
+        if (!ok) watchRun.bad += 1;
+        watchLeft -= 1;
+        if (watchLeft === 0) {
+          if (watchRun.bad === 0 && watchRun.ops >= CONFIG.watch.minOps) led = econ.applyWatchBonus(led);
+          watchRun = null;
+        }
+      }
+      led = econ.applyOp(led, { ok, station: dust ? 'dust' : key, watched, dust });
     }
     run.stage += 1;
   }
@@ -53,8 +71,8 @@ function playHalf(run, led, spirit, { accuracy }, rng) {
 /** 加班的 15 次照常计分，所以做错照扣、也计良率；加班费是额外的一笔。 */
 function playOvertime(led, { accuracy }, rng) {
   for (let n = 0; n < CONFIG.overtime.ops; n++) {
-    const foremanNear = rng() < FOREMAN_SHARE;
-    led = econ.applyOp(led, { ok: rng() < accuracy, station: 'overtime', foremanNear });
+    const watched = rng() < WATCH_OPS / (WATCH_OPS + GAP_OPS);   // 加班那 15 件不单独算奖金
+    led = econ.applyOp(led, { ok: rng() < accuracy, station: 'overtime', watched });
   }
   return econ.applyOvertimePay(led);
 }

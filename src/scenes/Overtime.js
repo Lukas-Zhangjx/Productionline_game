@@ -56,7 +56,7 @@ export class Overtime extends Scene {
   }
 
   onResult({ ok, station }) {
-    this.led = econ.applyOp(this.led, { ok, station, foremanNear: false, dust: station === 'dust' });
+    this.led = econ.applyOp(this.led, { ok, station, watched: false, dust: station === 'dust' });
     this.bar.setMoney({
       ...this.run,
       me: this.run.me + this.led.meDelta + this.led.bonuses - this.led.fines,

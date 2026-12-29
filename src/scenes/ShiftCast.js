@@ -26,6 +26,23 @@ export const cast = {
       this.walkDir = 1;
     },
 
+    /**
+     * 现在产线后面站着几个人。
+     *
+     * 三个人一起在后面晃，画面就乱了，而且谁在盯着你根本看不出来——
+     * 「被盯着扣钱翻倍」这条规则要能看懂，前提是一眼能认出谁在盯。
+     * 所以卡上限：领导 > 组长 > 同事，满了就让后来的等一会儿。
+     */
+    stageCount() {
+      // 数的是「已经在流程里的人」，不是「已经看得见的人」。
+      // 领导在 warn 那几秒还没显形，按可见数的话同事会趁这个空当进场，
+      // 等他一现身就变成三个了——实测峰值 3，就是这么来的。
+      // 「正在走出画面」也得算：领导的 leave 状态里人还在屏幕上走，
+      // 不算的话下一个会提前进场，画面上还是三个人。
+      const on = (state, obj) => (state !== 'off' || obj?.visible ? 1 : 0);
+      return on(this.fState, this.foreman) + (this.mateOn ? 1 : 0) + on(this.eState, this.exec);
+    },
+
     /** 同事偶尔从背后走过去，有时搭句话 */
     buildMates() {
       const L = CONFIG.layout;
@@ -59,6 +76,7 @@ export const cast = {
       if (this.fState === 'off') {
         // 不在场。他不在的时候画面是空的，所以他一出现才有压迫感
         if (this.fTimer <= 0) {
+          if (this.stageCount() >= CONFIG.watch.maxPeople) { this.fTimer = 1.2; return; }
           this.fState = 'enter';
           this.walkDir = Math.random() < 0.5 ? 1 : -1;
           f.x = this.walkDir > 0 ? -140 : L.w + 140;
@@ -106,6 +124,8 @@ export const cast = {
       if (this.mateOn) return;                 // 走过来那套由 tween 收尾，这里不插手
       this.mateTimer -= dt;
       if (this.mateTimer > 0) return;
+      // 同事优先级最低，人满了就再等等
+      if (this.stageCount() >= CONFIG.watch.maxPeople) { this.mateTimer = 1.5; return; }
       const m = this.mates[Math.floor(Math.random() * this.mates.length)];
       this.mateOn = m;
       if (Math.random() < CONFIG.mate.comeChance) this.mateComes(m);

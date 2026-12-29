@@ -8,10 +8,12 @@ import * as sp from '../rules/spirit.js';
 import * as lines from '../rules/lines.js';
 import { BOSS_LINES, STATION_NAMES } from '../data/lines.js';
 import { TopBar } from '../ui/TopBar.js';
+import { addPauseButton } from '../ui/PauseButton.js';
 import { showBubble } from '../ui/Bubble.js';
 import { Pick } from '../stations/Pick.js';
 import { Screw } from '../stations/Screw.js';
 import { Label } from '../stations/Label.js';
+import { backdrop } from '../ui/sprite.js';
 
 const MAKERS = { pick: Pick, screw: Screw, label: Label };
 
@@ -21,10 +23,12 @@ export class Overtime extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.55);
     this.run = this.registry.get('run');
     this.led = this.registry.get('led') || econ.newLedger();
 
     this.bar = new TopBar(this);
+    addPauseButton(this);
     this.bar.setMoney(this.run);
 
     const open = CONFIG.stationOrder.slice(this.run.machines);
@@ -54,7 +58,7 @@ export class Overtime extends Scene {
   }
 
   onResult({ ok, station }) {
-    this.led = econ.applyOp(this.led, { ok, station, foremanNear: false, dust: station === 'dust' });
+    this.led = econ.applyOp(this.led, { ok, station, watched: false, dust: station === 'dust' });
     this.bar.setMoney({
       ...this.run,
       me: this.run.me + this.led.meDelta + this.led.bonuses - this.led.fines,

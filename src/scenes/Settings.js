@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 // 设置。存进长期存档，只存在玩家自己的设备上。
 import { CONFIG } from '../config.js';
+import { backdrop } from '../ui/sprite.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { makeButton } from '../ui/Button.js';
 import { paper } from '../ui/Panel.js';
@@ -13,6 +14,7 @@ export class Settings extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.66);
     this.save = this.registry.get('save') || {};
     if (this.save.sound === undefined) this.save.sound = true;
     if (this.save.shake === undefined) this.save.shake = true;
@@ -50,6 +52,7 @@ export class Settings extends Scene {
 
   toggle(r) {
     this.save[r.key] = !this.save[r.key];
+    if (r.key === 'sound') platform.setMuted(!this.save.sound);
     this.paint(r);
     platform.saveSave(this.save);
     this.registry.set('save', this.save);

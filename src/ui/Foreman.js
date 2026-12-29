@@ -7,6 +7,7 @@
 // 组长膘肥体壮，但只拿自己的胖说事，不画成丑角——画成憨实的胖子。
 import { C } from './palette.js';
 import { has } from '../assets.js';
+import { personSprite, walkSprite } from './sprite.js';
 
 const HEAD = 86;     // 头半径，整个人高约 250
 
@@ -15,14 +16,20 @@ export function buildForeman(scene) {
 
   // 有素材就用素材。贴图比代码画的好看得多，但没有也要能玩。
   if (has(scene, 'foreman')) {
-    const sh = scene.add.graphics();
-    sh.fillStyle(C.shadow, 0.28).fillEllipse(0, 0, 170, 32);
-    const img = scene.add.image(0, 0, 'foreman').setOrigin(0.5, 1).setDisplaySize(210, 280);
-    box.add([sh, img]);
+    const p = personSprite(scene, 'foreman', 235);        // 站着：正面
+    const walk = walkSprite(scene, 'foreman_walk', 235);  // 走着：侧面逐帧
+    box.add(walk ? [p, walk] : [p]);
+    if (walk) walk.setVisible(false);
     box.phase = 0;
-    box.step = function (dt, moving) {        // 贴图没法摆腿，用整体弹跳代替
-      this.phase += moving ? dt * 7 : 0;
-      img.y = -Math.abs(Math.sin(this.phase)) * 7;
+    box.step = function (dt, moving) {
+      if (walk) {                              // 有逐帧图就切着用，别再假弹跳
+        walk.setVisible(moving);
+        p.setVisible(!moving);
+        p.art.y = 0;
+        return;
+      }
+      this.phase += moving ? dt * 7 : 0;       // 没有就整体弹一下，聊胜于无
+      p.art.y = -Math.abs(Math.sin(this.phase)) * 7;
     };
     return box;
   }
@@ -35,10 +42,10 @@ export function buildForeman(scene) {
   const line = (w = 7) => g.lineStyle(w, C.ink, 1);
 
   // 身子：矮胖的圆角方块，比头小一圈
-  g.fillStyle(C.clothBoss, 1).fillRoundedRect(-78, -150, 156, 112, 34);
+  g.fillStyle(C.cloth, 1).fillRoundedRect(-78, -150, 156, 112, 34);
   line().strokeRoundedRect(-78, -150, 156, 112, 34);
   // 腰带：台词里他说「比我腰带还松」
-  g.fillStyle(0x4a3b2c, 1).fillRect(-78, -74, 156, 20);
+  g.fillStyle(C.clothBelt, 1).fillRect(-78, -74, 156, 20);
   line(6).strokeRect(-78, -74, 156, 20);
   g.fillStyle(C.rail, 1).fillRect(-15, -78, 30, 28);
   line(5).strokeRect(-15, -78, 30, 28);

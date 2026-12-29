@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 // 开始页。不是只有一个「开工」按钮——开始、继续、称号墙、设置都要有。
 import { CONFIG } from '../config.js';
+import { backdrop } from '../ui/sprite.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { makeButton } from '../ui/Button.js';
 import { newRun } from '../run.js';
@@ -12,6 +13,7 @@ export class Title extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.56);
     const save = this.registry.get('save') || {};
 
     this.backdrop();

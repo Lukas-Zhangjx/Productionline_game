@@ -9,6 +9,7 @@ import * as econ from '../rules/economy.js';
 import { pickPayslipLine } from '../rules/lines.js';
 import { PAYSLIP_LINES } from '../data/lines.js';
 import { cjkWrap } from '../ui/text.js';
+import { backdrop } from '../ui/sprite.js';
 
 const yuan = (n) => `${toYuan(n)} 元`;
 /** 扣钱类的数值：0 的时候不要显示成「-0 元」 */
@@ -20,6 +21,7 @@ export class Payslip extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'dorm', 0.62);
     const run = this.registry.get('run');
     // 流水理论上一定在，但缺了也不能崩成白屏——按空账走完，玩家至少能点下去
     const led = this.registry.get('led') || econ.newLedger();

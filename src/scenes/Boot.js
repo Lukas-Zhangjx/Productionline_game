@@ -9,9 +9,11 @@ export class Boot extends Scene {
 
   async create() {
     this.registry.set('save', platform.loadSave());
+    await platform.fontReady();
 
     const got = await Promise.all(
-      IMAGES.map((im) => platform.loadImage(this, im.key, DIR + im.file))
+      IMAGES.map((im) => platform.loadImage(this, im.key, DIR + im.file,
+        im.frameWidth ? { frameWidth: im.frameWidth, frameHeight: im.frameHeight } : null))
     );
     SOUNDS.forEach((s) => platform.registerAudio(s.key, DIR + s.file));
 

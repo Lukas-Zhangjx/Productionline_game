@@ -2,9 +2,10 @@
 import { CONFIG } from '../config.js';
 import { C } from '../ui/palette.js';
 import { Station } from './Station.js';
-import { has } from '../assets.js';
+import { PART_TYPES, typesForLevel } from '../data/parts.js';
+import { buildPart } from '../ui/Parts.js';
 
-const R = 66;
+
 
 export class Pick extends Station {
   constructor(scene, opts) {
@@ -16,10 +17,15 @@ export class Pick extends Station {
   onStart() {
     const L = CONFIG.layout;
     this.total = this.scoreOps * 2;          // 一半好一半坏，坏的才算钱
+    this.lastLane = -1;
+    // 这一关有哪几种零件。种类越多越要真的分辨，不能只记一个特征
+    this.types = typesForLevel(this.level, CONFIG.stage.typesAt);
+    if (this.types.length === 0) this.types = [PART_TYPES[0]];
+    this.maxR = Math.max(...this.types.map((t) => t.r));
     this.badLeft = this.scoreOps;
     this.goodLeft = this.scoreOps;
     this.nextAt = 0;
-    this.speed = (L.w + R * 4) / (this.baseInterval * 8);   // 过屏约 8 件的时间
+    this.speed = (L.w + this.maxR * 4) / (this.baseInterval * 8);   // 过屏约 8 件的时间
     this.scene.input.on('pointerdown', this.onTap, this);
   }
 
@@ -28,56 +34,28 @@ export class Pick extends Station {
     // 剩下的好坏比例决定这一件是什么，保证总数对得上
     const bad = Math.random() < this.badLeft / (this.badLeft + this.goodLeft);
     if (bad) this.badLeft -= 1; else this.goodLeft -= 1;
+    const type = this.types[Math.floor(Math.random() * this.types.length)];
 
-    const it = this.acquire(bad ? 'bad' : 'good', () => this.makeBlade(bad));
-    it.x = L.w + R * 2;
-    it.y = L.beltY - 10;
-    it.r = R;
+    const it = this.acquire(`${type.key}_${bad ? 'bad' : 'good'}`,
+      () => buildPart(this.scene, type, bad));
+    // 三排轮着来，不要连着两件落在同一排——那样眼睛不用扫，就没意思了
+    const lanes = L.lanes;
+    let lane = Math.floor(Math.random() * lanes.length);
+    if (lane === this.lastLane) lane = (lane + 1 + Math.floor(Math.random() * 2)) % lanes.length;
+    this.lastLane = lane;
+    it.x = L.w + this.maxR * 2;
+    it.y = lanes[lane];
+    it.r = type.r;
     it.bad = bad;
     this.items.push(it);
     this.spawned += 1;
   }
 
-  /**
-   * 画一片扇叶。只在池子空的时候调用。
-   * 好坏必须一眼分得出来——整个玩法就靠这一眼。所以坏的不是"颜色深一点"，
-   * 是缺一片叶子 + 一道豁口，轮廓层面就不一样，扫一眼就能挑出来。
-   */
-  makeBlade(bad) {
-    const key = bad ? 'blade_bad' : 'blade_good';
-    if (has(this.scene, key)) {
-      const img = this.scene.add.image(0, 0, key).setDisplaySize(R * 2, R * 2);
-      return this.scene.add.container(0, 0, [img]);
-    }
-    const g = this.scene.add.graphics();
-    const body = bad ? 0x9c7f63 : 0xe9e4d4;   // 深底上要跳得出来，好的亮、坏的闷
-    g.fillStyle(body, 1).fillCircle(0, 0, R);
-    g.lineStyle(6, C.ink, 1).strokeCircle(0, 0, R);
-
-    // 好的三片叶子齐全，坏的缺一片
-    const blades = bad ? 2 : 3;
-    g.fillStyle(bad ? 0x7d6450 : 0xc9c0a8, 1);   // 好的也要看得出是三片叶子，不然像枚硬币
-    for (let i = 0; i < blades; i++) {
-      const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
-      g.slice(0, 0, R - 12, a - 0.55, a + 0.55).fillPath();
-    }
-    g.lineStyle(5, C.ink, 1).strokeCircle(0, 0, 18);
-
-    if (bad) {
-      // 缺口：从边上啃掉一块，轮廓就破了
-      g.fillStyle(C.belt, 1).fillTriangle(R * 0.25, -R * 0.95, R * 1.05, -R * 0.15, R * 0.2, R * 0.2);
-      g.lineStyle(6, C.bad, 1)
-        .lineBetween(R * 0.25, -R * 0.95, R * 0.2, R * 0.2)
-        .lineBetween(R * 0.2, R * 0.2, R * 1.05, -R * 0.15);
-      g.lineStyle(7, C.bad, 1).lineBetween(-R * 0.75, -R * 0.1, -R * 0.1, R * 0.75);
-    }
-    return this.scene.add.container(0, 0, [g]);
-  }
-
   onTap(p) {
     if (this.finished) return;
     const it = this.hit(p.x, p.y);
-    if (!it) return;
+    if (!it) { this.onGesture('poke', { x: p.x, y: p.y }); return; }   // 点空了手也要动
+    this.onGesture('poke', { x: it.x, y: it.y });
     it.dead = true;
     this.report(it.bad, it.x, it.y);
     this.pop(it, it.bad);
@@ -103,10 +81,10 @@ export class Pick extends Station {
     for (const it of this.items) {
       if (it.dead) continue;
       it.x -= this.speed * dt;
-      if (it.x < -R * 2) {
+      if (it.x < -this.maxR * 2) {
         it.dead = true;
         if (it.bad) {
-          this.report(false, it.x, it.y);            // 漏掉坏的算错
+          this.report(false, it.x, it.y, { auto: true });   // 漏掉坏的算错，但不是玩家动的手
         } else {
           // 好的自己过去不算钱，但「忍住不点」也是在干活：
           // 不在这里把偷懒计时清零的话，连着来六片好的就够 5.4 秒，

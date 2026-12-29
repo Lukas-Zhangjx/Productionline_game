@@ -25,8 +25,15 @@ export function showBubble(scene, text, opts = {}) {
   g.lineStyle(4, C.ink, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 16);
   g.fillStyle(C.panel, 1).fillTriangle(-16, h / 2 - 1, 16, h / 2 - 1, 0, h / 2 + 20);
 
-  const box = scene.add.container(x, y, [g, label]).setDepth(900).setAlpha(0);
-  scene.tweens.add({ targets: box, alpha: 1, y: y - 14, duration: 140 });
+  // 气泡贴着谁就想画在谁头上，但人会走到屏幕边上去——
+  // 不夹一下，右边的气泡会被切掉半句话（领导站工位右侧时每次都切）。
+  // 夹的是气泡位置，不是说话的人：尖角还指着他，话能看全。
+  const pad = 12;
+  const cx = Math.min(L.w - w / 2 - pad, Math.max(w / 2 + pad, x));
+  const cy = Math.max(h / 2 + CONFIG.layout.topBar + pad, y);
+
+  const box = scene.add.container(cx, cy, [g, label]).setDepth(900).setAlpha(0);
+  scene.tweens.add({ targets: box, alpha: 1, y: cy - 14, duration: 140 });
   scene.time.delayedCall(opts.ms ?? 1500, () => {
     scene.tweens.add({
       targets: box, alpha: 0, duration: 180,

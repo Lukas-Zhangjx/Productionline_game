@@ -9,6 +9,7 @@ import { INTRO_PANELS } from '../data/lines.js';
 import { makeButton } from '../ui/Button.js';
 import { buildAgent } from '../ui/Agent.js';
 import { buildBoy } from '../ui/Boy.js';
+import { panelArt } from '../ui/sprite.js';
 import { cjkWrap } from '../ui/text.js';
 
 const L = CONFIG.layout;
@@ -37,47 +38,61 @@ export class Intro extends Scene {
   }
 
   /** 画框 + 一格场景。背景只有天、地、几个方块。 */
-  panelFrame(sky, ground) {
+  /**
+   * 画格子的底。有场景图就用场景图，返回 null 表示「别再画道具了」——
+   * 代码画的大巴、门柱是没图时的替身，叠在实拍插画上只会打架。
+   */
+  panelFrame(sky, ground, key) {
+    const art = panelArt(this, key, FRAME.x, FRAME.y, FRAME.w, FRAME.h);
     const g = this.add.graphics();
-    g.fillStyle(sky, 1).fillRoundedRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, 12);
-    g.fillStyle(ground, 1).fillRect(FRAME.x, FRAME.y + FRAME.h - 150, FRAME.w, 150);
+    if (!art) {
+      g.fillStyle(sky, 1).fillRoundedRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, 12);
+      g.fillStyle(ground, 1).fillRect(FRAME.x, FRAME.y + FRAME.h - 150, FRAME.w, 150);
+    }
     g.lineStyle(7, C.ink, 1).strokeRoundedRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, 12);
+    if (art) this.art.add(art);
     this.art.add(g);
-    return g;
+    return art ? null : g;
   }
 
   scene1() {
-    const g = this.panelFrame(0x7fc3dd, 0x9a8f7c);
-    g.fillStyle(0xf4d35e, 1).fillCircle(FRAME.x + 92, FRAME.y + 96, 44);        // 太阳
-    g.fillStyle(0xd8d2c4, 1).fillRect(FRAME.x + 300, FRAME.y + 150, 330, 320);  // 站房
-    g.lineStyle(6, C.ink, 1).strokeRect(FRAME.x + 300, FRAME.y + 150, 330, 320);
-    g.fillStyle(0x4f7fa8, 1).fillRoundedRect(FRAME.x + 40, FRAME.y + 250, 240, 160, 14);  // 大巴
-    g.lineStyle(6, C.ink, 1).strokeRoundedRect(FRAME.x + 40, FRAME.y + 250, 240, 160, 14);
-    g.fillStyle(0xcfe4ef, 1).fillRect(FRAME.x + 60, FRAME.y + 272, 90, 56);
+    const g = this.panelFrame(0x7fc3dd, 0x9a8f7c, 'scene_bus');
+    if (g) {
+      g.fillStyle(0xf4d35e, 1).fillCircle(FRAME.x + 92, FRAME.y + 96, 44);        // 太阳
+      g.fillStyle(0xd8d2c4, 1).fillRect(FRAME.x + 300, FRAME.y + 150, 330, 320);  // 站房
+      g.lineStyle(6, C.ink, 1).strokeRect(FRAME.x + 300, FRAME.y + 150, 330, 320);
+      g.fillStyle(0x4f7fa8, 1).fillRoundedRect(FRAME.x + 40, FRAME.y + 250, 240, 160, 14);
+      g.lineStyle(6, C.ink, 1).strokeRoundedRect(FRAME.x + 40, FRAME.y + 250, 240, 160, 14);
+      g.fillStyle(0xcfe4ef, 1).fillRect(FRAME.x + 60, FRAME.y + 272, 90, 56);
+    }
     this.art.add(buildAgent(this, 300, FRAME.y + FRAME.h - 70, 0.78));
     this.art.add(buildBoy(this, 470, FRAME.y + FRAME.h - 70, { scale: 0.74, mood: 'fakeSmile' }));
   }
 
   scene2() {
-    const g = this.panelFrame(0x8fc9d8, 0xa89b84);
-    g.fillStyle(0x8d9aa5, 1).fillRect(FRAME.x + 60, FRAME.y + 120, 60, 350);     // 门柱
-    g.fillStyle(0x8d9aa5, 1).fillRect(FRAME.x + 560, FRAME.y + 120, 60, 350);
-    g.fillStyle(C.wall, 1).fillRect(FRAME.x + 120, FRAME.y + 120, 440, 64);      // 门楣
-    g.lineStyle(6, C.ink, 1).strokeRect(FRAME.x + 60, FRAME.y + 120, 560, 350);
-    g.lineStyle(5, C.ink, 0.8);
-    for (let x = FRAME.x + 150; x < FRAME.x + 560; x += 46) {                     // 栅栏
-      g.lineBetween(x, FRAME.y + 190, x, FRAME.y + 466);
+    const g = this.panelFrame(0x8fc9d8, 0xa89b84, 'scene_gate');
+    if (g) {
+      g.fillStyle(0x8d9aa5, 1).fillRect(FRAME.x + 60, FRAME.y + 120, 60, 350);     // 门柱
+      g.fillStyle(0x8d9aa5, 1).fillRect(FRAME.x + 560, FRAME.y + 120, 60, 350);
+      g.fillStyle(C.wall, 1).fillRect(FRAME.x + 120, FRAME.y + 120, 440, 64);      // 门楣
+      g.lineStyle(6, C.ink, 1).strokeRect(FRAME.x + 60, FRAME.y + 120, 560, 350);
+      g.lineStyle(5, C.ink, 0.8);
+      for (let x = FRAME.x + 150; x < FRAME.x + 560; x += 46) {                     // 栅栏
+        g.lineBetween(x, FRAME.y + 190, x, FRAME.y + 466);
+      }
     }
     this.art.add(buildAgent(this, 290, FRAME.y + FRAME.h - 70, 0.78));
     this.art.add(buildBoy(this, 470, FRAME.y + FRAME.h - 70, { scale: 0.74, mood: 'tired' }));
   }
 
   scene3() {
-    const g = this.panelFrame(0xe0b25c, 0x8f7f68);
-    g.fillStyle(C.wall, 1).fillRect(FRAME.x, FRAME.y + 180, FRAME.w, 290);       // 厂墙
-    g.lineStyle(5, C.wallLine, 1);
-    for (let y = FRAME.y + 220; y < FRAME.y + 470; y += 54) {
-      g.lineBetween(FRAME.x, y, FRAME.x + FRAME.w, y);
+    const g = this.panelFrame(0xe0b25c, 0x8f7f68, 'scene_gate');
+    if (g) {
+      g.fillStyle(C.wall, 1).fillRect(FRAME.x, FRAME.y + 180, FRAME.w, 290);       // 厂墙
+      g.lineStyle(5, C.wallLine, 1);
+      for (let y = FRAME.y + 220; y < FRAME.y + 470; y += 54) {
+        g.lineBetween(FRAME.x, y, FRAME.x + FRAME.w, y);
+      }
     }
     this.art.add(buildAgent(this, 280, FRAME.y + FRAME.h - 70, 0.82));
     this.art.add(buildBoy(this, 490, FRAME.y + FRAME.h - 70, { scale: 0.74, bag: false, mood: 'soul' }));
@@ -113,6 +128,12 @@ export class Intro extends Scene {
 
   go() {
     this.registry.set('half', 0);
-    this.scene.start('Shift');
+    this.registry.set('guideHalf', 0);
+    // 第一天先给指引，不然玩家不知道进去干嘛。
+    // 第一天上半天是试工（三条线各走一关），所以这张要走 tour 命名空间，
+    // 否则等他真调到打螺丝那条线时就不给指引了。
+    this.registry.set('guideKey', CONFIG.stationOrder[0]);
+    this.registry.set('guideTour', CONFIG.tourFirstHalf);
+    this.scene.start('Guide');
   }
 }

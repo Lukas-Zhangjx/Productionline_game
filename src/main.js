@@ -7,6 +7,7 @@ import { Boot } from './scenes/Boot.js';
 import { Title } from './scenes/Title.js';
 import { Settings } from './scenes/Settings.js';
 import { Intro } from './scenes/Intro.js';
+import { Guide } from './scenes/Guide.js';
 import { Shift } from './scenes/Shift.js';
 import { Lunch } from './scenes/Lunch.js';
 import { Payslip } from './scenes/Payslip.js';
@@ -16,6 +17,7 @@ import { DayEnd } from './scenes/DayEnd.js';
 import { Upgrade } from './scenes/Upgrade.js';
 import { Ending } from './scenes/Ending.js';
 import { Wall } from './scenes/Wall.js';
+import { Paused } from './scenes/Paused.js';
 
 const L = CONFIG.layout;
 
@@ -31,7 +33,7 @@ const game = new Game({
   },
   // 小红书容器禁音频加载，声音一律走 platform.js 里的 <audio>
   audio: { noAudio: true },
-  scene: [Boot, Title, Settings, Intro, Shift, Lunch, Payslip, Night, Overtime, DayEnd, Upgrade, Ending, Wall]
+  scene: [Boot, Title, Settings, Intro, Guide, Shift, Lunch, Payslip, Night, Overtime, DayEnd, Upgrade, Ending, Wall, Paused]
 });
 
 guard(game);

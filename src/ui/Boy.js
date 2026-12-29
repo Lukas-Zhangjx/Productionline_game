@@ -1,11 +1,21 @@
-// 主角。大头、蓝工服、拎着帆布包。和组长、诚信哥同一套画法。
+// 主角。浅蓝工服、拎着帆布包，和全厂一个工服颜色。
+//
+// 有立绘就用立绘，但立绘是一个固定表情，mood 只对下面代码画的那版生效。
+// 为什么可以这么换：表情真正起作用的地方是食堂那张占半屏的大脸（ui/Face.js），
+// 那套五档表情一点没动；开场漫画里主角的表情只是顺带，而三个人物风格对不上
+// 要刺眼得多——代码画的是大头娃娃，生成的诚信哥是正常头身比，摆在一格里像两个游戏。
 import { C } from './palette.js';
 import { has } from '../assets.js';
+import { personSprite } from './sprite.js';
 
 const HEAD = 72;
 
 /** mood 对应 ui/Face.js 的分档，有脸的素材就贴上去 */
 export function buildBoy(scene, x, y, { scale = 1, bag = true, mood = 'fakeSmile' } = {}) {
+  if (has(scene, 'boy')) {
+    return scene.add.container(x, y, [personSprite(scene, 'boy', 278, 110)]).setScale(scale);
+  }
+
   const g = scene.add.graphics();
   const line = (w = 7) => g.lineStyle(w, C.ink, 1);
 

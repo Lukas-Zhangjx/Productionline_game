@@ -9,9 +9,10 @@
 """
 import sys, os
 from PIL import Image
+from asset_prep import key_white     # 下载回来可能是 JPEG，白底得先抠掉才有空隙可找
 
 def split(src, w, h, names):
-    im = Image.open(src).convert('RGBA')
+    im = key_white(Image.open(src))
     a = im.getchannel('A')
     W, H = im.size
     # 每一列的最大 alpha

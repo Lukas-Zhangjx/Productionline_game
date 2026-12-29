@@ -6,6 +6,10 @@ import { C, FONT, HEX } from '../ui/palette.js';
 import { makeButton } from '../ui/Button.js';
 import * as sp from '../rules/spirit.js';
 import { cjkWrap } from '../ui/text.js';
+import { backdrop } from '../ui/sprite.js';
+import { showBubble } from '../ui/Bubble.js';
+import { BOSS_LINES } from '../data/lines.js';
+import * as lines from '../rules/lines.js';
 
 export class Night extends Scene {
   constructor() { super('Night'); }
@@ -13,6 +17,7 @@ export class Night extends Scene {
   create() {
     const L = CONFIG.layout;
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'dorm', 0.5);
     const run = this.registry.get('run');
     const o = CONFIG.overtime;
 
@@ -20,8 +25,10 @@ export class Night extends Scene {
     this.add.text(L.w / 2, 340, '睡觉还是加班？', { ...FONT.smallLt }).setOrigin(0.5);
 
     makeButton(this, L.w / 2, 560, '睡觉　吃晚饭', () => {
-      this.registry.set('meal', 'dinner');
-      this.scene.start('Lunch');
+      this.bossSay('rest', () => {
+        this.registry.set('meal', 'dinner');
+        this.scene.start('Lunch');
+      });
     }, { w: 560 });
 
     const burnt = !sp.canOvertime(run.spirit);
@@ -43,5 +50,22 @@ export class Night extends Scene {
 
   overtime() {
     this.scene.start('Overtime');
+  }
+
+  /**
+   * 组长对你的选择说一句，然后再走。
+   *
+   * COPY.md 里「你选休息」有两句（「去吧去吧，给我留个鸡腿」之类），
+   * 但之前只有加班那条接了线——选睡觉直接切场景，这两句一次都没出现过。
+   * 台词写了却没人触发，静态自查能查出来，玩是玩不出来的。
+   */
+  bossSay(on, then) {
+    const run = this.registry.get('run');
+    const l = lines.pickLine(BOSS_LINES, { on, ctx: {}, seen: run.seenLines });
+    if (!l) return then();
+    run.seenLines = lines.markSaid(run.seenLines, l.id);
+    this.registry.set('run', run);
+    showBubble(this, l.text, { y: 430, ms: 1400 });
+    this.time.delayedCall(1500, then);
   }
 }

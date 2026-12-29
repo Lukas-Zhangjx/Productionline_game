@@ -11,6 +11,7 @@ import * as E from '../rules/ending.js';
 import { worldBand } from '../rules/spirit.js';
 import { NEWS } from '../data/lines.js';
 import { cjkWrap } from '../ui/text.js';
+import { backdrop } from '../ui/sprite.js';
 
 const L = CONFIG.layout;
 
@@ -19,6 +20,7 @@ export class Ending extends Scene {
 
   create() {
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'scene_gate', 0.6);
     const run = this.registry.get('run');
     const event = this.registry.get('endingEvent') || 'quit';
     const save = this.registry.get('save') || { endings: [] };
@@ -50,7 +52,8 @@ export class Ending extends Scene {
   reason(event) {
     return {
       quit: '你自己不干了', bankrupt: '公司倒闭了', automated: '三个工位全换成了机器',
-      hungry: '连着三天没吃饭', bossAngry: '组长在身后时连错五个', contract: '合同到期'
+      hungry: '连着三天没吃饭', bossAngry: '组长在身后时连错五个',
+      fired: '领导在场的时候被抓到摸鱼', contract: '合同到期'
     }[event] || '';
   }
 

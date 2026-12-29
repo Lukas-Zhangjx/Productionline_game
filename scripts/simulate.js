@@ -1,6 +1,6 @@
 // 用程序把一整局跑很多遍，看数值配得对不对。改了 config.js 就要重跑。
 // 用法：node scripts/simulate.js [局数]
-import { CONFIG, toYuan } from '../src/config.js';
+import { CONFIG, toYuan, UNIT_PER_YUAN } from '../src/config.js';
 import * as econ from '../src/rules/economy.js';
 import * as sp from '../src/rules/spirit.js';
 
@@ -11,40 +11,71 @@ const mulberry32 = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-// 组长站在你身后的时间占比：平均每 17 秒来一次，站 3 秒
 const avg = ([a, b]) => (a + b) / 2;
-const FOREMAN_SHARE = avg(CONFIG.foreman.staySec) /
-  (avg(CONFIG.foreman.gapSec) + avg(CONFIG.foreman.staySec));
+
+// 「被盯着」要按**一段**来模拟，不能每件独立抽。
+//
+// 一开始写成「每件以 17% 的概率被盯着」，结果「一程没出错给奖金」几乎
+// 从不触发——连续 6 件都抽中的概率是 0.17 的 6 次方，等于零。
+// 可实际上组长是站过来盯三秒，这三秒里过去的那几件都算同一程。
+// 按秒换算成件数：一个工位 45 秒做 24 件，所以每件约 1.9 秒。
+const SEC_PER_OP = CONFIG.stationSec / CONFIG.opsPerStation;
+const WATCH_OPS = Math.max(1, Math.round(avg(CONFIG.foreman.staySec) / SEC_PER_OP));
+const GAP_OPS = Math.max(1, Math.round(avg(CONFIG.foreman.gapSec) / SEC_PER_OP));
 
 function newRun() {
   const s = CONFIG.start;
   return {
     day: 1, company: s.company, companyEarned: 0, me: s.me,
     spirit: s.spirit, world: s.world, machines: 0,
-    badTotal: 0, noMealDays: 0, payLevel: 0, otStreak: 0
+    badTotal: 0, noMealDays: 0, payLevel: 0, otStreak: 0, stage: 0
   };
 }
 
-/** 一个半天：三个工位依次做。被机器顶掉的改成擦灰，丧气时跳掉第一个还没被顶掉的。 */
-function playHalf(run, led, spirit, { accuracy }, rng) {
-  const ops = sp.opsFor(CONFIG.opsPerStation, spirit);
+/**
+ * 一个半天：当前这条线的三关，关越往后件数越多、传送带越快。
+ * 调线之后偶尔摊上一关擦灰（钱减半、不计良率）。
+ */
+function playHalf(run, led, spirit, { accuracy }, rng, tour = false) {
+  const key = CONFIG.stationOrder[run.machines];
+  if (!key) return { led, spirit: sp.afterHalf(spirit) };
   let toSkip = sp.skipCount(spirit);
-  CONFIG.stationOrder.forEach((station, i) => {
-    const dust = i < run.machines;
-    if (!dust && toSkip > 0) { toSkip -= 1; return; }
+  for (let i = 0; i < CONFIG.stagesPerHalf; i++) {
+    if (toSkip > 0) { toSkip -= 1; continue; }
+    const dust = run.machines > 0 && i > 0 && rng() < CONFIG.dustChance;
+    const level = Math.min(run.stage, CONFIG.stage.maxLevel);
+    const ops = sp.opsFor(CONFIG.opsPerStation + level * CONFIG.stage.opsAdd, spirit);
+    // 被盯着的那几秒：扣钱翻倍，一程没出错还有奖金。
+    // 奖金必须模拟进来，否则准确率越高算出来的收入越偏低。
+    let watchLeft = 0, watchRun = null;
     for (let n = 0; n < ops; n++) {
-      const foremanNear = rng() < FOREMAN_SHARE;
-      led = econ.applyOp(led, { ok: rng() < accuracy, station, foremanNear, dust });
+      if (watchLeft === 0 && rng() < 1 / GAP_OPS) { watchLeft = WATCH_OPS; watchRun = { ops: 0, bad: 0 }; }
+      const watched = watchLeft > 0;
+      const ok = dust ? true : rng() < accuracy;
+      if (watched) {
+        watchRun.ops += 1;
+        if (!ok) watchRun.bad += 1;
+        watchLeft -= 1;
+        if (watchLeft === 0) {
+          if (watchRun.bad === 0 && watchRun.ops >= CONFIG.watch.minOps) led = econ.applyWatchBonus(led);
+          watchRun = null;
+        }
+      }
+      led = econ.applyOp(led, { ok, station: dust ? 'dust' : key, watched, dust });
     }
-  });
+    // 第一天上半天是试工（三条线各走一关），不涨关卡。
+    // 关卡决定速度和件数，所以这半天不涨 = 整局的难度曲线整体后移三关，
+    // 模拟里不照做的话收入会算高一点。
+    if (!tour) run.stage += 1;
+  }
   return { led, spirit: sp.afterHalf(spirit) };
 }
 
 /** 加班的 15 次照常计分，所以做错照扣、也计良率；加班费是额外的一笔。 */
 function playOvertime(led, { accuracy }, rng) {
   for (let n = 0; n < CONFIG.overtime.ops; n++) {
-    const foremanNear = rng() < FOREMAN_SHARE;
-    led = econ.applyOp(led, { ok: rng() < accuracy, station: 'overtime', foremanNear });
+    const watched = rng() < WATCH_OPS / (WATCH_OPS + GAP_OPS);   // 加班那 15 件不单独算奖金
+    led = econ.applyOp(led, { ok: rng() < accuracy, station: 'overtime', watched });
   }
   return econ.applyOvertimePay(led);
 }
@@ -54,7 +85,8 @@ function playDay(run, strat, rng) {
   led.freeBadLeft += run.pendingFreeBad || 0;
   let spirit = run.spirit;
 
-  ({ led, spirit } = playHalf(run, led, spirit, strat, rng));
+  const tour = CONFIG.tourFirstHalf && run.day === 1 && run.machines === 0;
+  ({ led, spirit } = playHalf(run, led, spirit, strat, rng, tour));
 
   const lunch = strat.food(spirit, run.me);
   spirit = sp.afterFood(spirit, lunch);
@@ -86,7 +118,9 @@ function playDay(run, strat, rng) {
     overtime, fined: led.fines > 0, rested: !overtime,
     ateRice: lunch === 'rice' || dinner === 'rice', gotBonus: led.bonuses > 0
   });
+  const beforeLines = run.machines;
   next.machines = econ.machinesDue(next.companyEarned);
+  if (next.machines > beforeLines) next.stage = 0;   // 调线，新线从第 1 关重来
   return { run: next, led, overtime };
 }
 
@@ -96,7 +130,7 @@ function playRun(strat, rng) {
     const r = playDay(run, strat, rng);
     run = r.run;
     if (run.company < 0) return { ending: 'bankrupt', run };
-    if (run.machines >= 3) return { ending: 'automated', run };
+    if (run.machines >= CONFIG.stationOrder.length) return { ending: 'automated', run };
     if (run.noMealDays >= 3) return { ending: 'hungry', run };
     if (run.day >= CONFIG.maxDay) return { ending: 'contract', run };
     run.day += 1;
@@ -211,4 +245,23 @@ if (process.argv.includes('--cap')) {
   }
   CONFIG.overtime.maxStreak = keepCap;
   CONFIG.overtime.pay = keepPay;
+}
+
+// 调线阈值定多少，一局才是 7–10 天？扫一遍。
+// 关卡 escalation 让一天的产出翻了一倍多，原来的阈值四天就打完了。
+if (process.argv.includes('--lines')) {
+  console.log('\n调线阈值扫描（100% 和 80% 准确率下，一局多少天）');
+  const keep = [...CONFIG.machinesAt];
+  const Y = UNIT_PER_YUAN;
+  for (const [a, b, c] of [
+    [2800, 5600, 9600], [4000, 9000, 15000], [5000, 11000, 19000],
+    [6000, 13000, 22000], [7000, 15000, 26000]
+  ]) {
+    CONFIG.machinesAt = [a * Y, b * Y, c * Y];
+    const t100 = trial('x', 1.0, false, Math.min(N, 200));
+    const t80 = trial('x', 0.8, false, Math.min(N, 200));
+    console.log(`  ${String(a).padStart(5)}/${String(b).padStart(5)}/${String(c).padStart(5)}: ` +
+      `100% ${t100.days} 天 ${t100.main}　80% ${t80.days} 天 ${t80.main}`);
+  }
+  CONFIG.machinesAt = keep;
 }

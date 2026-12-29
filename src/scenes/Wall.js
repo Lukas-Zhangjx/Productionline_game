@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 // 称号墙。22 个结局，没解锁的显示「？？？」。
 import { CONFIG } from '../config.js';
+import { backdrop } from '../ui/sprite.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { makeButton } from '../ui/Button.js';
 import { ALL_ENDINGS, CERT } from '../data/endings.js';
@@ -12,6 +13,7 @@ export class Wall extends Scene {
 
   create() {
     this.cameras.main.setBackgroundColor(HEX(C.bg));
+    backdrop(this, 'workshop', 0.66);
     const save = this.registry.get('save') || {};
     const got = save.endings || [];
 

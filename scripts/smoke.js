@@ -11,6 +11,7 @@
 const g = globalThis.__game;
 const c = g.canvas;
 const W = 780, H = 1380;
+const CONF = { w: W, h: H };
 
 const pos = (x, y) => {
   const r = c.getBoundingClientRect();
@@ -87,7 +88,16 @@ export const T = {
     return true;
   },
 
-  /** 把当前工位玩完。accuracy 是想要的准确率，用来验证经济数值而不只是"能点"。 */
+  /**
+   * 把当前工位玩完。accuracy 是「想做对的比例」。
+   *
+   * 注意：**它不等于实际良率**。三排传送带之后，这个驱动一帧只点一个，
+   * 另外两排的次品会直接溜走，溜走算漏，所以 accuracy=0.95 实测只有五成左右，
+   * 一整天下来足够把公司扣穿、触发破产结局。
+   *
+   * 那是判定正确，不是 bug——但别拿它验数值。**数值一律以 npm run simulate 为准**，
+   * 那边是纯规则层的蒙特卡洛，不受点击手速影响。这里只用来验流程跑不跑得通。
+   */
   auto(maxFrames = 5000, accuracy = 1) {
     const want = () => Math.random() < accuracy;
     const from = T.scene()[0];
@@ -155,15 +165,35 @@ export const T = {
   },
 
   /** 一天：三工位 -> 午饭 -> 三工位 -> 工资条 -> 晚上 -> 结算。返回落到哪个场景。 */
+  /**
+   * 新手指引挡在工位前面，按它自己的「开始」过去。
+   *
+   * 别用坐标瞎点：指引是后加的，按钮位置会变，点空了自测就在这儿空转，
+   * 看上去像「一整天 0 个操作」，很难查。按文字点，位置怎么挪都不怕。
+   */
+  skipGuide() {
+    for (let i = 0; i < 4 && T.scene()[0] === 'Guide'; i++) {
+      try { T.tapText('开始'); } catch { T.tap(390, T.cur().sys.game.config.height - 120); }
+      T.tick(40);
+    }
+    return T.scene()[0];
+  },
+
   day({ accuracy = 1, lunch = '盖饭', night = '睡觉', dinner = '馒头' } = {}) {
     return T.fast(() => {
-      for (let i = 0; i < 5 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(120); }
+      T.skipGuide();
+      for (let i = 0; i < 5 && (T.scene()[0] === 'Shift' || T.scene()[0] === 'Guide'); i++) {
+        T.skipGuide(); T.auto(6000, accuracy); T.tick(120);
+      }
       if (T.scene()[0] === 'Lunch') { T.tapText(lunch); T.tick(8); T.tapText('回车间'); T.tick(12); }
-      for (let i = 0; i < 5 && T.scene()[0] === 'Shift'; i++) { T.auto(6000, accuracy); T.tick(120); }
+      for (let i = 0; i < 5 && (T.scene()[0] === 'Shift' || T.scene()[0] === 'Guide'); i++) {
+        T.skipGuide(); T.auto(6000, accuracy); T.tick(120);
+      }
       if (T.scene()[0] === 'Payslip') { T.tapText('明天继续'); T.tick(12); }
       if (T.scene()[0] === 'Night') {
         if (night === '加班') { T.tapText('加班 30'); T.tick(20); T.auto(4000, accuracy); T.tick(120); }
-        else { T.tapText('睡觉'); T.tick(12); T.tapText(dinner); T.tick(8); T.tapText('睡觉'); T.tick(20); }
+        // 选睡觉之后组长要先说一句（1.5 秒）才切场景，等够了再点下一个
+        else { T.tapText('睡觉'); T.tick(110); T.tapText(dinner); T.tick(10); T.tapText('睡觉'); T.tick(24); }
       }
       return T.scene()[0];
     });
@@ -192,6 +222,141 @@ export const T = {
       if (T.scene()[0] === 'Upgrade') T.sec(4);
       return T.scene()[0];
     });
+  },
+
+  /**
+   * 画面自检：这一屏是贴图撑起来的，还是一堆代码画的色块？
+   *
+   * 为什么要有：人物换成立绘之后，背景还是第一期的矩形，两套东西摆一起
+   * 特别廉价——而这种事不会报错、测试也不会红，只能靠人一屏屏看。
+   * 看漏了就等着被骂「太简陋」。所以把它变成能跑的检查。
+   *
+   * 判定「有背景」：存在一张铺满至少 60% 画面的贴图。
+   */
+  audit() {
+    const sc = T.cur();
+    if (!sc) return null;
+    const W = CONF.w, H = CONF.h;
+    const imgs = [], gfx = [];
+    const walk = (o) => {
+      if (!o) return;
+      const t = o.type;
+      if (t === 'Image' || t === 'Sprite') imgs.push(o);
+      else if (t === 'Graphics') gfx.push(o);
+      (o.list || []).forEach(walk);
+    };
+    sc.children.list.forEach(walk);
+    const covers = imgs.filter((i) => {
+      const b = i.getBounds ? i.getBounds() : null;
+      return b && b.width * b.height > W * H * 0.6;
+    });
+    return {
+      scene: sc.scene.key,
+      贴图: imgs.length,
+      代码图形: gfx.length,
+      有背景图: covers.length > 0,
+      用到的贴图: [...new Set(imgs.map((i) => i.texture && i.texture.key))].filter(Boolean)
+    };
+  },
+
+  /**
+   * 出界检查：有没有东西画到屏幕外面去了。
+   *
+   * 文字和气泡最容易中招——气泡贴着人走，人走到边上气泡就被切掉半句话。
+   * 这种事截图不一定拍得到（人得正好站在那个位置），所以要能主动查。
+   */
+  offscreen() {
+    const W = CONF.w, H = CONF.h, out = [];
+    const walk = (o) => {
+      if (!o) return;
+      if (o.visible && o.getBounds && (typeof o.text === 'string' || o.type === 'Container')) {
+        const b = o.getBounds();
+        if (b.width > 2 && b.height > 2 && (b.x < -2 || b.right > W + 2 || b.y < -2 || b.bottom > H + 2)) {
+          const what = typeof o.text === 'string' ? `「${o.text.slice(0, 12)}」` : o.type;
+          if (typeof o.text === 'string' || (o.list || []).some((k) => typeof k.text === 'string')) {
+            out.push(`出界: ${what} 左${Math.round(b.x)} 右${Math.round(b.right)}`);
+          }
+        }
+      }
+      (o.list || []).forEach(walk);
+    };
+    T.cur().children.list.forEach(walk);
+    return [...new Set(out)];
+  },
+
+  /**
+   * 动态自检：抓「会动但没动画」和「朝向跟走向反了」这两类。
+   *
+   * 为什么要专门查这两样：它们不报错、测试不红、截图也看不出来——
+   * 组长倒着走了好几天才被人发现。所以采两帧位置，自己比。
+   *
+   * 用法：T.motion(120) 先让画面自己跑 120 帧，再看结果。
+   */
+  motion(frames = 120) {
+    const seen = new Map();
+    const sample = () => {
+      const walk = (o) => {
+        if (!o) return;
+        if (o.type === 'Container' || o.type === 'Sprite' || o.type === 'Image') {
+          if (o.visible) {
+            const r = seen.get(o) || { xs: [], anim: false, face: 1 };
+            r.xs.push(o.x);
+            r.anim = r.anim || !!(o.anims && o.anims.isPlaying);
+            const sp = (o.list || []).find((k) => k.anims && k.anims.isPlaying);
+            r.anim = r.anim || !!sp;
+            // 朝向是「容器的 scaleX 符号」乘「这张图有没有被 flipX」。
+            // 只看 scaleX 会漏：同事走近时缩放一直在变，朝向是用 flipX 做的。
+            const shown = sp || (o.list || []).find((k) => k.visible && k.flipX !== undefined);
+            r.face = (o.scaleX < 0 ? -1 : 1) * (shown && shown.flipX ? -1 : 1);
+            r.label = o.texKey || (o.texture && o.texture.key) ||
+              ((o.list || []).map((k) => k.texture && k.texture.key).filter(Boolean)[0]) || o.type;
+            seen.set(o, r);
+          }
+        }
+        (o.list || []).forEach(walk);
+      };
+      T.cur().children.list.forEach(walk);
+    };
+    for (let i = 0; i < frames; i++) { T.tick(1); if (i % 2 === 0) sample(); }
+
+    // 只看人。零件在传送带上平移是对的——它本来就是个硬东西，不该有走路动作。
+    const PEOPLE = /^(foreman|exec|agent|boy|mate_)/;
+    const out = [];
+    seen.forEach((r) => {
+      if (!PEOPLE.test(String(r.label))) return;
+      const move = Math.max(...r.xs) - Math.min(...r.xs);
+      if (move < 24) return;                       // 基本没动的不算
+      const dir = r.xs[r.xs.length - 1] - r.xs[0];
+      if (!r.anim) out.push(`只平移没动画: ${r.label}（走了 ${Math.round(move)} 像素）`);
+      else if (dir > 0 && r.face < 0) out.push(`倒着走: ${r.label} 往右走却朝左`);
+      else if (dir < 0 && r.face > 0) out.push(`倒着走: ${r.label} 往左走却朝右`);
+    });
+    return out.length ? out : ['没发现只平移或者倒着走的'];
+  },
+
+  /** 把能到的每一屏走一遍，各自自检一次。简陋的屏会被列出来。 */
+  auditAll() {
+    const out = [];
+    const log = () => { const a = T.audit(); if (a && !out.some((x) => x.scene === a.scene)) out.push(a); };
+    log();
+    T.tapText('称号墙'); T.tick(30); log(); T.tapText('返回'); T.tick(30);
+    T.tapText('设置'); T.tick(30); log(); T.tapText('返回'); T.tick(30);
+    T.tapText('开始游戏'); T.tick(40); log();                     // Intro
+    T.fast(() => {
+      for (let i = 0; i < 60 && T.scene()[0] !== 'Payslip'; i++) {
+        const k = T.scene()[0];
+        log();
+        if (k === 'Shift') { T.auto(6000, 1); T.tick(150); }
+        else if (k === 'Lunch') { T.tapText('馒头'); T.tick(10); T.tapText('回车间'); T.tick(14); }
+        else { T.tap(390, 1180); T.tick(30); }
+      }
+      log();
+      T.tapText('明天继续'); T.tick(20); log();                   // Night
+      T.tapText('睡觉'); T.tick(14); log();                       // Lunch(晚饭)
+      T.tapText('馒头'); T.tick(10); T.tapText('睡觉'); T.tick(24);
+      log();                                                      // DayEnd
+    });
+    return { 每屏: out, 还没有背景图的: out.filter((a) => !a.有背景图).map((a) => a.scene) };
   },
 
   snap() {

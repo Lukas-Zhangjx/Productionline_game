@@ -1,5 +1,6 @@
 // 贴包装：把标签拖到箱子上对齐，误差 28 像素以内算对。
 // 四分之一的标签是倒的，得先点一下转正，贴反了算错。
+import { has } from '../assets.js';
 import { CONFIG } from '../config.js';
 import { C, FONT, HEX } from '../ui/palette.js';
 import { Station } from './Station.js';
@@ -44,12 +45,22 @@ export class Label extends Station {
   }
 
   makeBox() {
-    const box = this.scene.add.graphics();
-    box.fillStyle(C.box, 1).fillRoundedRect(-130, -130, 260, 260, 10);
-    box.lineStyle(6, C.ink, 1).strokeRoundedRect(-130, -130, 260, 260, 10);
-    box.fillStyle(C.boxTape, 0.55).fillRect(-130, -18, 260, 36);
-    box.lineStyle(4, C.ink, 0.45).strokeRect(-LW / 2, -LH / 2, LW, LH);   // 贴标签的位置
-    return this.scene.add.container(0, 0, [box]);
+    // 有纸箱的图就用图。这张图一直躺在包里没人用——代码画的箱子和
+    // 传送带上那些生成的零件摆在一起，一眼看出是两套东西。
+    const kids = [];
+    if (has(this.scene, 'carton')) {
+      kids.push(this.scene.add.image(0, 0, 'carton').setDisplaySize(260, 260));
+    } else {
+      const box = this.scene.add.graphics();
+      box.fillStyle(C.box, 1).fillRoundedRect(-130, -130, 260, 260, 10);
+      box.lineStyle(6, C.ink, 1).strokeRoundedRect(-130, -130, 260, 260, 10);
+      box.fillStyle(C.boxTape, 0.55).fillRect(-130, -18, 260, 36);
+      kids.push(box);
+    }
+    const mark = this.scene.add.graphics();
+    mark.lineStyle(4, C.ink, 0.45).strokeRect(-LW / 2, -LH / 2, LW, LH);  // 贴标签的位置
+    kids.push(mark);
+    return this.scene.add.container(0, 0, kids);
   }
 
   makeTag() {
@@ -76,6 +87,7 @@ export class Label extends Station {
     this.drag.moved = Math.max(this.drag.moved, Math.hypot(p.x - this.drag.from.x, p.y - this.drag.from.y));
     t.x = p.x;
     t.y = p.y;
+    this.onGesture('drag', { x: p.x, y: p.y });
   }
 
   /** 松手时：几乎没动过就是点一下（转正），否则按落点判。 */
@@ -83,6 +95,7 @@ export class Label extends Station {
     if (!this.drag || !this.cur) return;
     const moved = this.drag.moved;
     this.drag = null;
+    this.onGesture('drop', {});
     const it = this.cur;
     if (moved < TAP_SLOP) {
       it.flipped = !it.flipped;
@@ -94,11 +107,11 @@ export class Label extends Station {
     this.settle(d <= TOL && !it.flipped);
   }
 
-  settle(ok) {
+  settle(ok, auto = false) {
     const it = this.cur;
     this.cur = null;
     it.dead = true;
-    this.report(ok, it.x, it.y);
+    this.report(ok, it.x, it.y, { auto });
     if (ok) { it.tag.x = it.x; it.tag.y = it.y; }
     const tag = it.tag;
     this.scene.tweens.add({
@@ -112,7 +125,7 @@ export class Label extends Station {
       this.spawn();
       this.nextAt = this.t + this.interval();
     } else if (this.cur && this.t >= this.nextAt) {
-      this.settle(false);                      // 没来得及贴
+      this.settle(false, true);                // 没来得及贴
     }
     this.items = this.items.filter((i) => !i.dead);
     if (this.spawned >= this.total && !this.cur && this.items.length === 0) this.finish();

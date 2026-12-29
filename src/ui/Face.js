@@ -3,12 +3,74 @@ import { C } from './palette.js';
 import { faceFor } from '../rules/spirit.js';
 import { has } from '../assets.js';
 
+// 生成的五张脸五官位置是一条硬要求（见 docs/ASSETS.md），所以叠加件可以写死坐标。
+// 下面这几个数是按 340×340 的显示尺寸量出来的，原点在脸中心。
+// 换脸的素材要是挪了五官，这里跟着改。
+const FEAT = { eyeX: 49, eyeY: 12, mouthX: 45, mouthY: 70, cheekX: 83, cheekY: 57 };
+
+/** 四角星，画在眼睛上当星星眼 */
+function star(g, cx, cy, r) {
+  const pts = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI / 4) * i - Math.PI / 2;
+    const rr = i % 2 ? r * 0.36 : r;
+    pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+  }
+  g.fillStyle(0xf7d14a, 1).fillPoints(pts, true);
+  g.lineStyle(3, C.ink, 0.9).strokePoints(pts, true);
+}
+
+/** 邻桌的鸡腿 */
+function drumstick(g, cx, cy) {
+  g.fillStyle(0xb9742f, 1).fillCircle(cx, cy, 26);
+  g.lineStyle(5, C.ink, 1).strokeCircle(cx, cy, 26);
+  g.fillStyle(0xf0ead8, 1).fillRoundedRect(cx + 14, cy + 12, 42, 16, 8);
+  g.lineStyle(5, C.ink, 1).strokeRoundedRect(cx + 14, cy + 12, 42, 16, 8);
+}
+
+/**
+ * 临时表情。贴图换不了脸，就在脸上叠一件小东西。
+ *
+ * 为什么要专门做：这四个表情文档里写了、场景里也一直在传 faceExtra，
+ * 但贴图分支原来直接 return，extra 整个被忽略——五张脸一到位，
+ * 四个临时表情就一个都不出现了，而且不报错，谁也看不出来。
+ */
+function addExtra(scene, box, extra, k = 1) {
+  const g = scene.add.graphics();
+  if (extra === 'bonus') {
+    for (const sx of [-FEAT.eyeX, FEAT.eyeX]) star(g, sx, FEAT.eyeY, 17);
+  } else if (extra === 'fined') {
+    // 两道短线，漫画里的「抽了一下」。一整条长线会看成嘴里叼着东西。
+    g.lineStyle(5, C.bad, 1)
+      .lineBetween(FEAT.mouthX + 6, FEAT.mouthY - 4, FEAT.mouthX + 22, FEAT.mouthY - 16)
+      .lineBetween(FEAT.mouthX + 14, FEAT.mouthY + 8, FEAT.mouthX + 32, FEAT.mouthY - 2);
+  } else if (extra === 'rice') {
+    // 泪珠挂在眼角下方往下淌。画成尖头的水滴，光放两个圆点会看成腮红。
+    for (const cx of [-(FEAT.eyeX + 16), FEAT.eyeX + 16]) {
+      const ty = FEAT.eyeY + 30;
+      g.fillStyle(0x6fa8d8, 1).fillTriangle(cx - 8, ty, cx + 8, ty, cx, ty - 20).fillCircle(cx, ty, 9);
+      g.lineStyle(3, C.ink, 0.5).strokeCircle(cx, ty, 9);
+    }
+    scene.tweens.add({ targets: g, y: 34, alpha: 0.25, duration: 1500, repeat: -1 });
+  } else if (extra === 'bun') {
+    drumstick(g, 196, 86);
+    g.lineStyle(4, C.textLt, 0.5).lineBetween(FEAT.eyeX + 26, FEAT.eyeY + 6, 160, 74);
+  } else {
+    g.destroy();
+    return;
+  }
+  g.setScale(k);
+  box.add(g);
+}
+
 /** mood: bright / fakeSmile / tired / soul / asleep；extra: bonus / fined / rice / bun */
-export function drawFace(scene, x, y, spirit, extra) {
+export function drawFace(scene, x, y, spirit, extra, size = 340) {
   const mood = faceFor(spirit);
   if (has(scene, 'face_' + mood)) {
-    const img = scene.add.image(0, 0, 'face_' + mood).setDisplaySize(340, 340);
-    return scene.add.container(x, y, [img]);
+    const img = scene.add.image(0, 0, 'face_' + mood).setDisplaySize(size, size);
+    const box = scene.add.container(x, y, [img]);
+    addExtra(scene, box, extra, size / 340);   // FEAT 是按 340 量的，跟着缩放
+    return box;
   }
   const g = scene.add.graphics();
   const R = 170;

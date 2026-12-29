@@ -15,19 +15,19 @@ test('做对做错按配置记两本账', () => {
   assert.equal(l.meDelta, CONFIG.bad.me);
 });
 
-test('组长在身后时对错都翻倍', () => {
-  const near = op(fresh(), { ok: true, station: 'pick', foremanNear: true });
+test('有人盯着时对错都翻倍（组长站身后、领导在场都算）', () => {
+  const near = op(fresh(), { ok: true, station: 'pick', watched: true });
   assert.equal(near.meDelta, CONFIG.ok.me * CONFIG.foreman.rate);
-  const bad = op(fresh(), { ok: false, station: 'pick', foremanNear: true });
+  const bad = op(fresh(), { ok: false, station: 'pick', watched: true });
   assert.equal(bad.meDelta, CONFIG.bad.me * CONFIG.foreman.rate);
 });
 
-test('奖金和罚款不跟着组长翻倍', () => {
+test('奖金和罚款不跟着翻倍', () => {
   let l = fresh();
-  for (let i = 0; i < CONFIG.bonus.streak; i++) l = op(l, { ok: true, station: 'pick', foremanNear: true });
+  for (let i = 0; i < CONFIG.bonus.streak; i++) l = op(l, { ok: true, station: 'pick', watched: true });
   assert.equal(l.bonuses, CONFIG.bonus.streakPay);
   let f = fresh();
-  for (let i = 0; i < CONFIG.fine.everyBad; i++) f = op(f, { ok: false, station: 'pick', foremanNear: true });
+  for (let i = 0; i < CONFIG.fine.everyBad; i++) f = op(f, { ok: false, station: 'pick', watched: true });
   assert.equal(f.fines, CONFIG.fine.badPay);
 });
 
@@ -134,4 +134,37 @@ test('擦灰必须带 dust 标志：钱减半且不计良率', () => {
 test('全天只擦灰也拿不到底薪上调', () => {
   const led = { ...fresh(), dustOk: 200 };
   assert.equal(e.nextPayLevel(2, led), 2, '擦灰不计良率，做不满 minOps，等级不动');
+});
+
+test('盯完一程没出错给奖金，奖金不进公司的账', () => {
+  const before = fresh();
+  const after = e.applyWatchBonus(before);
+  assert.equal(after.bonuses, before.bonuses + CONFIG.watch.cleanPay);
+  assert.equal(after.companyDelta, before.companyDelta, '奖金是公司额外掏的，不从当天的账里走');
+});
+
+test('「被盯着没出错」一天拿满也不超过全勤奖', () => {
+  // 它触发得频繁（组长平均每 10 件来站一次），所以单笔必须小、还要封顶。
+  // 一开始写的是「单笔比连对 20 个值钱」，调数值时才发现方向反了：
+  // 不封顶会把 80% 准确率那档从 84 元推到 166 元，直接跨进最高结局档。
+  assert.ok(CONFIG.watch.cleanPay * CONFIG.watch.maxPerDay <= CONFIG.bonus.perfectDay,
+    '一天拿满的总额不该盖过全勤奖，否则它就从小惊喜变成收入来源了');
+});
+
+test('「被盯着没出错」的奖金一天封顶', () => {
+  let l = fresh();
+  for (let i = 0; i < CONFIG.watch.maxPerDay + 3; i++) l = e.applyWatchBonus(l);
+  assert.equal(l.bonuses, CONFIG.watch.cleanPay * CONFIG.watch.maxPerDay);
+  assert.equal(l.watchPaid, CONFIG.watch.maxPerDay);
+});
+
+test('账本相减得出这一段的成绩', () => {
+  let a = fresh();
+  for (let i = 0; i < 5; i++) a = op(a, { ok: true, station: 'pick' });
+  let b = a;
+  for (let i = 0; i < 3; i++) b = op(b, { ok: true, station: 'pick' });
+  b = op(b, { ok: false, station: 'pick' });
+  const d = e.diffLedger(a, b);
+  assert.equal(d.ok, 3, '只算这一段做对了几个，不是当天总数');
+  assert.equal(d.bad, 1);
 });

@@ -71,34 +71,62 @@ function floor(g) {
   g.fillStyle(C.ink, 0.12).fillRect(0, L.horizon, L.w, 14);
 }
 
-/** 传送带：护栏、支腿、滚轮，履带纹会动 */
+/**
+ * 传送带：三排。
+ * 只有中间那排是你的活，上下两排一直在走——一条真的产线不会只有一条带子，
+ * 而且边上有东西在动，中间那排才显得是"你的"。
+ */
 function belt(scene, parent) {
-  const top = L.beltY - L.beltH / 2;
-  const bot = L.beltY + L.beltH / 2;
+  const lanes = L.lanes;
+  const top = lanes[0] - L.beltH / 2;
+  const bot = lanes[lanes.length - 1] + L.beltH / 2;
   const back = scene.add.graphics();
 
-  back.fillStyle(C.ink, 0.22).fillEllipse(L.w / 2, bot + 42, L.w * 1.1, 46);   // 落影
-  for (const x of [120, 390, 660]) {                                           // 支腿
-    back.fillStyle(C.metal, 1).fillRect(x - 13, bot - 6, 26, 56);
-    back.lineStyle(4, C.ink, 1).strokeRect(x - 13, bot - 6, 26, 56);
+  back.fillStyle(C.ink, 0.22).fillEllipse(L.w / 2, bot + 44, L.w * 1.1, 48);   // 落影
+  for (const x of [110, 390, 670]) {                                           // 支腿
+    back.fillStyle(C.metal, 1).fillRect(x - 14, bot - 6, 28, 64);
+    back.lineStyle(4, C.ink, 1).strokeRect(x - 14, bot - 6, 28, 64);
   }
-  back.fillStyle(C.belt, 1).fillRect(0, top, L.w, L.beltH);
-  back.lineStyle(5, C.ink, 1).lineBetween(0, top, L.w, top).lineBetween(0, bot, L.w, bot);
-  back.fillStyle(C.rail, 1).fillRect(0, top - 14, L.w, 14);                    // 上护栏
+  back.fillStyle(C.rail, 1).fillRect(0, top - 14, L.w, 14);                    // 最上面的护栏
   back.fillStyle(C.ink, 0.25).fillRect(0, top - 14, L.w, 4);
-  back.fillStyle(C.rail, 1).fillRect(0, bot, L.w, 14);                         // 下护栏
+  // 排和排之间留黑缝，不然三条并在一起看着是一条宽带子
+  back.fillStyle(C.ink, 0.55).fillRect(0, top, L.w, bot - top);
+  lanes.forEach((y, i) => {
+    const t = y - L.beltH / 2;
+    back.fillStyle(i === 1 ? C.belt : 0x3d4345, 1).fillRect(0, t, L.w, L.beltH);
+    back.lineStyle(4, C.ink, 1).lineBetween(0, t, L.w, t).lineBetween(0, t + L.beltH, L.w, t + L.beltH);
+    if (i === 1) {                                   // 中间那排是你的活，两头点一下警示黄
+      back.fillStyle(C.rail, 0.8).fillRect(0, t + 2, 10, L.beltH - 4);
+      back.fillStyle(C.rail, 0.8).fillRect(L.w - 10, t + 2, 10, L.beltH - 4);
+    }
+  });
+  back.fillStyle(C.rail, 1).fillRect(0, bot, L.w, 14);                         // 最下面的护栏
   back.fillStyle(C.ink, 0.25).fillRect(0, bot + 10, L.w, 4);
 
   const tread = scene.add.graphics();
   parent.add([back, tread]);
-  return { tread, top, bot };
+  return { tread, lanes, top, bot };
 }
 
-/** 近景工作台，把画面下沿收住，顺便给主角的手一个落点 */
+/**
+ * 近景工作台。
+ * 手原来是悬在传送带上面的，看着和画面是两张皮——给它一个落点：
+ * 台沿在最下面那排带子底下一点，手腕搭在台沿上，指尖刚好够到带子。
+ */
 function bench(g) {
-  g.fillStyle(C.ink, 0.2).fillRect(0, L.benchY - 24, L.w, 24);
-  g.fillStyle(C.floorDark, 1).fillRect(0, L.benchY, L.w, L.h - L.benchY);
-  g.lineStyle(6, C.ink, 1).lineBetween(0, L.benchY, L.w, L.benchY);
+  const y = L.benchY;
+  g.fillStyle(C.ink, 0.28).fillRect(0, y - 26, L.w, 26);          // 台子投下的影
+  g.fillStyle(0x5a5146, 1).fillRect(0, y, L.w, L.h - y);          // 台面
+  g.fillStyle(0x6d6254, 1).fillRect(0, y, L.w, 22);               // 台沿高光
+  g.lineStyle(7, C.ink, 1).lineBetween(0, y, L.w, y);
+  g.lineStyle(4, C.ink, 0.3);
+  for (let x = 70; x < L.w; x += 140) g.lineBetween(x, y + 30, x, L.h);   // 台面拼缝
+  // 零件盒，放在台子左右两头，手不是凭空出现的
+  for (const bx of [48, L.w - 188]) {
+    g.fillStyle(0x7e868c, 1).fillRoundedRect(bx, y + 34, 140, 62, 8);
+    g.lineStyle(5, C.ink, 1).strokeRoundedRect(bx, y + 34, 140, 62, 8);
+    g.fillStyle(C.ink, 0.25).fillRect(bx + 10, y + 44, 120, 14);
+  }
 }
 
 /**
@@ -136,25 +164,82 @@ export function buildWorkshop(scene) {
   const frontLayer = scene.add.container(0, 0, [front]).setDepth(500);
 
   let off = 0;
+  const drift = ambient(scene, layer, b);
   return {
     layer,
     frontLayer,
     beltTop: b.top,
-    update(dt, speed = 150) { off = tread(b, off, dt, speed); }
+    lanes: b.lanes,
+    /** onlyLanes 传 [0,2] 时中间那排不放闲置零件——那排归工位用 */
+    update(dt, speed = 150, onlyLanes) {
+      off = tread(b, off, dt, speed);
+      drift(dt, speed, onlyLanes);
+    }
   };
 }
 
-/** 履带纹和滚轮往左走。贴图版和图形版共用。 */
+/**
+ * 上下两排一直飘着半成品。
+ * 没有它三排带子看着是空的，而且玩家会分不清哪排是自己的活。
+ * 走对象池，一天几千件不能现造现销毁。
+ */
+function ambient(scene, parent, b) {
+  const pool = [];
+  const live = [];
+  const layer = scene.add.container(0, 0);
+  parent.add(layer);
+
+  let t = 0;
+  return (dt, speed, only = [0, 2]) => {
+    t += dt;
+    if (t > 0.55) {
+      t = 0;
+      const lane = only[Math.floor(Math.random() * only.length)];
+      let it = pool.pop();
+      if (!it) {
+        const g = scene.add.graphics();
+        g.fillStyle(0x6f7a72, 1).fillRoundedRect(-26, -20, 52, 40, 8);
+        g.lineStyle(4, C.ink, 0.65).strokeRoundedRect(-26, -20, 52, 40, 8);
+        g.fillStyle(C.ink, 0.2).fillRect(-26, -4, 52, 8);
+        it = scene.add.container(0, 0, [g]);
+        layer.add(it);
+      }
+      it.setVisible(true);
+      it.x = L.w + 40;
+      it.y = b.lanes[lane];
+      live.push(it);
+    }
+    for (let i = live.length - 1; i >= 0; i--) {
+      const it = live[i];
+      it.x -= speed * dt * 0.72;
+      if (it.x < -60) {
+        it.setVisible(false);
+        pool.push(it);
+        live.splice(i, 1);
+      }
+    }
+  };
+}
+
+/**
+ * 三排履带纹各自往左走。中间那排走得稍快一点，眼睛会自动跟着它，
+ * 那排正好是你干活的那排。
+ */
 function tread(b, off, dt, speed) {
   const o = (off + speed * dt) % 56;
   b.tread.clear();
-  b.tread.lineStyle(6, C.beltTread, 1);
-  for (let x = -56; x < L.w + 56; x += 56) {
-    b.tread.lineBetween(x - o, b.top + 6, x - o - 18, b.bot - 6);
-  }
-  b.tread.fillStyle(C.roller, 1);
-  for (let x = 28; x < L.w; x += 112) {
-    b.tread.fillCircle(x - (o % 112), b.bot - 10, 9);
-  }
+  b.lanes.forEach((y, i) => {
+    const t = y - L.beltH / 2;
+    const k = i === 1 ? 1 : 0.72;                 // 上下两排慢一点，中间那排最显眼
+    const oo = (o * k) % 56;
+    b.tread.lineStyle(5, C.beltTread, 1);
+    for (let x = -56; x < L.w + 56; x += 56) {
+      b.tread.lineBetween(x - oo, t + 5, x - oo - 14, t + L.beltH - 5);
+    }
+    b.tread.fillStyle(C.roller, 1);
+    for (let x = 28; x < L.w; x += 112) {
+      b.tread.fillCircle(x - ((oo * 2) % 112), t + L.beltH - 9, 7);
+    }
+  });
   return o;
 }

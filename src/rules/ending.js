@@ -4,12 +4,12 @@
 import { CONFIG, UNIT_PER_YUAN } from '../config.js';
 import { QUIT_ENDINGS, EVENT_ENDINGS } from '../data/endings.js';
 
-/** 主动辞职的四档：小于 30、30–59.5、60–99.5、100 以上（元） */
+/** 主动辞职的四档，分界线在 config.quitBands */
 export function quitBand(me) {
-  const y = me / UNIT_PER_YUAN;
-  if (y < 30) return 0;
-  if (y < 60) return 1;
-  if (y < 100) return 2;
+  const b = CONFIG.quitBands;
+  if (me < b[0]) return 0;
+  if (me < b[1]) return 1;
+  if (me < b[2]) return 2;
   return 3;
 }
 

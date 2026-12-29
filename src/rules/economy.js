@@ -13,6 +13,7 @@ export function newLedger() {
     streak: 0,
     streakPaid: {},      // 连对 20 的奖金每个工位一天只发一次
     freeBadLeft: 0,      // 盖饭免掉的做错次数
+    watchPaid: 0,        // 「被盯着没出错」今天已经发过几次
     idleWarned: false,
     overtime: false
   };
@@ -41,8 +42,10 @@ function scoreBad(next, mul) {
 }
 
 /** 做完一个零件。擦灰走 dust 分支：公司照常给，你的工钱减半，且不计良率。 */
-export function applyOp(led, { ok, station, foremanNear = false, dust = false }) {
-  const mul = foremanNear ? CONFIG.foreman.rate : 1;
+export function applyOp(led, { ok, station, watched = false, dust = false }) {
+  // 有人盯着就翻倍——组长站你身后、领导在场都算。
+  // 参数以前叫 foremanNear，加了领导之后改名，免得下一个人以为只有组长管用。
+  const mul = watched ? CONFIG.foreman.rate : 1;
   const next = { ...led, streakPaid: { ...led.streakPaid } };
   if (dust) {
     next.dustOk += 1;
@@ -69,6 +72,19 @@ export function applyOvertimePay(led) {
   return { ...led, overtime: true, meDelta: led.meDelta + CONFIG.overtime.pay };
 }
 
+/**
+ * 两本账相减，得出「这一段」的成绩。
+ *
+ * 账本是按天累加的，但关间那张卡片要报的是刚才那一关——
+ * 直接拿当天的数去报，第三关看着总比第一关「做得多」，其实是在报一整天。
+ */
+export function diffLedger(a, b) {
+  return {
+    ok: b.ok - a.ok, bad: b.bad - a.bad, dustOk: b.dustOk - a.dustOk,
+    meDelta: b.meDelta - a.meDelta, bonuses: b.bonuses - a.bonuses, fines: b.fines - a.fines
+  };
+}
+
 export function goodRate(led) {
   const total = led.ok + led.bad;
   return total === 0 ? 0 : led.ok / total;
@@ -84,6 +100,21 @@ export function nextPayLevel(level, led) {
 
 export function basePayOf(level) {
   return CONFIG.basePay.base + level * CONFIG.basePay.raise;
+}
+
+/**
+ * 被盯着那一程没出错的奖金。
+ *
+ * 和「连对 20 个」不是一回事：那个只看手稳，这个看的是组长或者领导站在
+ * 你身后的时候手还稳不稳。奖金不进公司的账，和别的奖金一样。
+ */
+export function applyWatchBonus(led) {
+  // 一天只给前几次。不封顶的话它会变成「每十件一发」的细水长流：
+  // 实测把 80% 准确率那档从 84 元推到 166 元，直接跨进最高结局档，
+  // 70% 也从饿肚子变成能干满合同——整张结局分档就塌了。
+  // 它该是个偶发的小惊喜，不是收入来源。
+  if ((led.watchPaid || 0) >= CONFIG.watch.maxPerDay) return led;
+  return { ...led, watchPaid: (led.watchPaid || 0) + 1, bonuses: led.bonuses + CONFIG.watch.cleanPay };
 }
 
 /** 当天零失误的奖金。擦灰不算数，全天只擦灰不给这个奖。 */

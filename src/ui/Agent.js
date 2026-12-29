@@ -1,13 +1,18 @@
 // 诚信哥。墨镜、大金链、花衬衫、金牙、腋下夹皮包——画面要多可疑有多可疑。
 // 和组长同一套画法：大头、扁平色块、粗黑边、点点眼。
 //
-// 为什么用代码画而不是生成：带场景的生成图会漂回半写实插画，
-// 和车间那套扁平矢量对不上。统一比精细重要。
+// 有贴图就用贴图，没有就用下面这套代码画的顶上——和别的角色一个规矩。
 import { C } from './palette.js';
+import { has } from '../assets.js';
+import { personSprite } from './sprite.js';
 
 const HEAD = 78;
 
 export function buildAgent(scene, x, y, scale = 1) {
+  if (has(scene, 'agent')) {
+    return scene.add.container(x, y, [personSprite(scene, 'agent', 290)]).setScale(scale);
+  }
+
   const g = scene.add.graphics();
   const line = (w = 7) => g.lineStyle(w, C.ink, 1);
 
